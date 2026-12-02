@@ -1,4 +1,6 @@
-<html lang="el"><head>
+<!DOCTYPE html>
+<html lang="el">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>TitanPay</title>
@@ -32,15 +34,15 @@ summary{font-weight:600}
 </head>
 <body>
 <h1 id="ttl">🚛 TitanPay</h1>
-<div class="tabs"><button id="tT">TitanPay</button><button id="tI" class="sec">InterPay</button></div>
+<div class="tabs"><button id="tT">TitanPay</button><button id="tI">InterPay</button></div>
 
 <div class="nav">
-  <button class="sec" id="prev" disabled="">‹</button>
+  <button class="sec" id="prev">‹</button>
   <b id="mname">—</b>
-  <button class="sec" id="next" disabled="">›</button>
+  <button class="sec" id="next">›</button>
 </div>
 
-<div id="main"><div class="card mut">Φόρτωση δεδομένων… Αν δεν εμφανιστούν, έλεγξε τα στοιχεία στο ⚙︎ (πάνω δεξιά).</div></div>
+<div id="main"></div>
 
 
 <script>
@@ -190,6 +192,5 @@ $("tT").onclick=()=>setTab("T");$("tI").onclick=()=>setTab("I");
 function imp(xml){try{const n=parse(xml);cur=null;curMap.T=null;curMap.I=null;render();return n}catch(e){return -1}}
 $("tI").className="sec";render();
 </script>
-
-
-</body></html>
+</body>
+</html>
