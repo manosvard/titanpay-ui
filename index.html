@@ -118,12 +118,12 @@ function defMonth(ms){
 function render(){
   const G=build(),ms=months(G);
   if(!cur||!ms.includes(cur))cur=defMonth(ms);
-  if(!cur){$("mname").textContent="—";$("prev").disabled=$("next").disabled=true;$("main").innerHTML='<div class="card mut">Φόρτωση δεδομένων… Αν δεν εμφανιστούν, έλεγξε τα στοιχεία στο ⚙︎ (πάνω δεξιά).</div>'+(CO[tab].fuel?ekoCard():"");return}
+  if(!cur){$("mname").textContent="—";$("prev").disabled=$("next").disabled=true;$("main").innerHTML='<div class="card mut">Φόρτωση δεδομένων… Αν δεν εμφανιστούν, έλεγξε τα στοιχεία στο ⚙︎ (πάνω δεξιά).</div>'+(CO[tab].fuel?ekoCard()+cheapCard():"");return}
   const i=ms.indexOf(cur);
   $("mname").textContent=mlab(cur);
   $("prev").disabled=i<=0;$("next").disabled=i>=ms.length-1;
   const g=G[cur];
-  if(!g){$("main").innerHTML='<div class="card mut">Δεν υπάρχουν παραστατικά για πληρωμή αυτόν τον μήνα.</div>'+(CO[tab].fuel?ekoCard():"");return}
+  if(!g){$("main").innerHTML='<div class="card mut">Δεν υπάρχουν παραστατικά για πληρωμή αυτόν τον μήνα.</div>'+(CO[tab].fuel?ekoCard()+cheapCard():"");return}
   const fu=CO[tab].fuel,wm=wmOf(cur),ek=S.eko[wm],open=wm>=today().slice(0,7);
   const src=!fu?"n":(ek!==undefined?"e":"x"),f=!fu?0:(ek!==undefined?ek:g.fuel),net=g.inc-(fu?g.tpy:0)-f,past=g.p<today();
   const im=wmOf(cur).slice(0,0)||imOf(cur),pend=g.inc===0,part=!pend&&im===today().slice(0,7)&&+today().slice(8)<=12;
@@ -140,7 +140,7 @@ function render(){
   g.items.sort((a,b)=>a.x.d.localeCompare(b.x.d)).forEach(it=>{
     h+='<div class="ln i'+(it.st==="p"?' x':'')+'"><span>'+fd(it.x.d)+' · '+(isOwn(it.x)?'Δικό σου τιμολόγιο':it.k==="inc"?'Δρομολόγια':'ΤΠΥ')+' '+(it.x.series?it.x.series+'-':'')+it.x.aa+(it.st==="p"?' · έκτακτο, δεν υπολογίζεται':'')+'</span><span>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>';
   });
-  $("main").innerHTML=h+'</div>'+(CO[tab].fuel?ekoCard():"");
+  $("main").innerHTML=h+'</div>'+(CO[tab].fuel?ekoCard()+cheapCard():"");
 }
 function imOf(pm){let [y,m]=pm.split("-").map(Number);m-=2;if(m<1){m+=12;y--}return y+"-"+String(m).padStart(2,"0")}
 const athD=iso=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Athens"}).format(new Date(iso));
@@ -169,6 +169,32 @@ function ekoCard(){
   }else h+='<div class="mut" style="margin-top:10px">Τα όρια δεν φορτώθηκαν. Πάτα ανανέωση.</div>';
   return h+'</div>';
 }
+let chMo=null,chMs=[];
+function chStep(d){const i=chMs.indexOf(chMo)+d;if(i>=0&&i<chMs.length){chMo=chMs[i];render()}}
+function cheapCard(){
+  const tx=(S.ekoTx||[]).filter(x=>x.loc&&x.q>0&&x.n>0);
+  if(!tx.length)return"";
+  const fm=x=>athD(x.d).slice(0,7);
+  chMs=[...new Set(tx.map(fm))].sort();
+  if(!chMo||!chMs.includes(chMo))chMo=chMs[chMs.length-1];
+  const i=chMs.indexOf(chMo),m={};
+  for(const x of tx)if(fm(x)===chMo){const o=m[x.loc]||(m[x.loc]={n:0,q:0,c:0});o.n+=x.n;o.q+=x.q;o.c++}
+  const L=Object.entries(m).map(([k,o])=>({k,pn:o.n/o.q,q:o.q,c:o.c})).sort((a,b)=>a.pn-b.pn);
+  const p3=v=>v.toLocaleString("el-GR",{minimumFractionDigits:3,maximumFractionDigits:3})+" €/lt";
+  const bs='style="border:1px solid var(--bd);background:transparent;color:inherit;border-radius:8px;padding:2px 10px;font-size:16px"';
+  const b=L[0];
+  let h='<div class="card"><div class="ln" style="border:0;padding:0"><b>⛽ Φθηνότερο πρατήριο · '+mlab(chMo)+'</b><span>'
+   +'<button '+bs+(i>0?'':' disabled')+' onclick="chStep(-1)">‹</button> <button '+bs+(i<chMs.length-1?'':' disabled')+' onclick="chStep(1)">›</button></span></div>'
+   +'<div style="margin-top:8px"><b>'+b.k+'</b></div>'
+   +'<div style="font-size:20px;font-weight:700;margin:2px 0">'+p3(b.pn)+' <span class="mut" style="font-size:13px;font-weight:400">+ ΦΠΑ 24% = '+p3(b.pn*1.24)+'</span></div>'
+   +'<div class="mut">'+lt(b.q)+' · '+b.c+' '+(b.c===1?'ανεφοδιασμός':'ανεφοδιασμοί')+'</div>';
+  if(L.length>1){
+    h+='<div style="margin-top:10px">';
+    for(const o of L.slice(1))h+='<div class="ln"><span>'+o.k+'</span><span>'+p3(o.pn)+' <span class="mut">('+lt(o.q)+')</span></span></div>';
+    h+='</div>';
+  }
+  return h+'<div class="mut" style="margin-top:8px;font-size:12px">Μέση τιμή ανά λίτρο χωρίς ΦΠΑ, σταθμισμένη με τα λίτρα κάθε πρατηρίου.</div></div>';
+}
 function wmOf(pm){let [y,m]=pm.split("-").map(Number);m-=3;if(m<1){m+=12;y--}return y+"-"+String(m).padStart(2,"0")}
 function impEko(t){
   try{
@@ -182,7 +208,7 @@ function impEko(t){
       o[k]=Math.round(((o[k]||0)+(+x.totalValue||0))*100)/100;
     }
     S.eko=o;
-    S.ekoTx=a.filter(x=>x.type==="ER"&&x.status==="B").map(x=>({d:x.date,v:+x.totalValue||0,q:(x.products||[]).reduce((s,p)=>s+(+p.quantity||0),0)}));
+    S.ekoTx=a.filter(x=>x.type==="ER"&&x.status==="B").map(x=>({d:x.date,v:+x.totalValue||0,q:(x.products||[]).reduce((s,p)=>s+(+p.quantity||0),0),n:(x.products||[]).reduce((s,p)=>s+(+p.netValue||0),0),loc:String(x.locationName||"").replace(/\u00a0/g," ").trim()}));
     save();render();return Object.keys(o).length;
   }catch(e){return 0}
 }
