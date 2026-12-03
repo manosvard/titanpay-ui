@@ -343,8 +343,8 @@ $("next").onclick=()=>{const ms=months(build()),i=ms.indexOf(cur);if(i<ms.length
 function setTab(t){curMap[tab]=cur;tab=t;cur=curMap[t]||null;$("ttl").textContent=CO[t].name;{const e=t==="E"||t==="W";$("lg").style.display=e?"none":"block";$("em").style.display=e?"block":"none";$("em").textContent=e?CO[t].ic:""}$("tT").className=t==="T"?"":"sec";$("tI").className=t==="I"?"":"sec";$("tE").className=t==="E"?"":"sec";$("tW").className=t==="W"?"":"sec";render()}
 $("tT").onclick=()=>setTab("T");$("tI").onclick=()=>setTab("I");$("tE").onclick=()=>setTab("E");$("tW").onclick=()=>setTab("W");
 function imp(xml){try{const n=parse(xml);cur=null;curMap.T=null;curMap.I=null;render();return n}catch(e){return -1}}
-if(MODE==="inter"){document.querySelector(".tabs").style.display="none";$("ttl").textContent=CO.I.name;document.title="InterPay"}
-$("tI").className="sec";render();
+if(MODE==="inter"){$("tT").style.display="none";$("tE").style.display="none";$("ttl").textContent=CO.I.name;document.title="InterPay";$("tI").className="";$("tW").className="sec"}else{$("tI").className="sec"}
+render();
 </script>
 <div id="st" style="text-align:center;font-size:11px;color:var(--mut,#8b95a5);margin-top:18px"></div>
 <script>function setStatus(t){document.getElementById("st").textContent=t}</script>
