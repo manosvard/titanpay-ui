@@ -31,6 +31,7 @@ button:disabled{opacity:.3}
 label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 summary{font-weight:600}
 .tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{margin-top:0;padding:10px}
+input[type=date]{min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;display:block;margin-top:4px;text-align:center;height:46px}
 </style>
 </head>
 <body>
@@ -193,7 +194,7 @@ function txCard(){
   const p3=n=>n.toLocaleString("el-GR",{minimumFractionDigits:3,maximumFractionDigits:3});
   const chip=(k,t)=>'<button class="sec" style="padding:6px 10px;font-size:13px;margin:0;width:auto;flex:1 1 auto" onclick="ePre(\''+k+'\')">'+t+'</button>';
   let h='<div class="card"><b>Συναλλαγές</b>'
-   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">'
+   +'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:10px">'
    +'<label class="mut" style="font-size:12px">Από<input type="date" id="eF" value="'+eF+'" onchange="eSet()"></label>'
    +'<label class="mut" style="font-size:12px">Μέχρι<input type="date" id="eT" value="'+eT+'" onchange="eSet()"></label></div>'
    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">'+chip("m","Αυτός ο μήνας")+chip("p","Προηγ. μήνας")+chip("3","3 μήνες")+chip("a","Όλα")+'</div>'
@@ -223,9 +224,9 @@ function cheapCard(){
   for(const x of tx)if(fm(x)===chMo){const o=m[x.loc]||(m[x.loc]={n:0,q:0,c:0});o.n+=x.n;o.q+=x.q;o.c++}
   const L=Object.entries(m).map(([k,o])=>({k,pn:o.n/o.q,q:o.q,c:o.c})).sort((a,b)=>a.pn-b.pn);
   const p3=v=>v.toLocaleString("el-GR",{minimumFractionDigits:3,maximumFractionDigits:3})+" €/lt";
-  const bs='style="border:1px solid var(--bd);background:transparent;color:inherit;border-radius:8px;padding:2px 10px;font-size:16px"';
+  const bs='style="width:auto;margin:0;border:1px solid var(--bd);background:transparent;color:inherit;border-radius:8px;padding:2px 10px;font-size:16px"';
   const b=L[0];
-  let h='<div class="card"><div class="ln" style="border:0;padding:0"><b>⛽ Φθηνότερο πρατήριο · '+mlab(chMo)+'</b><span>'
+  let h='<div class="card"><div class="ln" style="border:0;padding:0"><b>⛽ Φθηνότερο πρατήριο · '+mlab(chMo)+'</b><span style="display:flex;gap:6px">'
    +'<button '+bs+(i>0?'':' disabled')+' onclick="chStep(-1)">‹</button> <button '+bs+(i<chMs.length-1?'':' disabled')+' onclick="chStep(1)">›</button></span></div>'
    +'<div style="margin-top:8px"><b>'+b.k+'</b></div>'
    +'<div style="font-size:20px;font-weight:700;margin:2px 0">'+p3(b.pn)+' <span class="mut" style="font-size:13px;font-weight:400">+ ΦΠΑ 24% = '+p3(b.pn*1.24)+'</span></div>'
