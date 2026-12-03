@@ -48,7 +48,7 @@ input[type=date]{min-width:0;max-width:100%;box-sizing:border-box;-webkit-appear
 
 
 <script>
-const KEY="titan_v2",CO={T:{afm:"094014004",name:"TitanPay",ic:"🚛",fuel:true},I:{afm:"094057796",name:"InterPay",ic:"🏗️",fuel:false},E:{afm:"",name:"ΕΚΟ",ic:"⛽",fuel:false},W:{afm:"",name:"Tacho",ic:"🕒",fuel:false}};let tab="T";const curMap={T:null,I:null,E:null,W:null};
+const MODE=window.APP_MODE||"full",KEY=MODE==="inter"?"interpay_v1":"titan_v2",CO={T:{afm:"094014004",name:"TitanPay",ic:"🚛",fuel:true},I:{afm:"094057796",name:"InterPay",ic:"🏗️",fuel:false},E:{afm:"",name:"ΕΚΟ",ic:"⛽",fuel:false},W:{afm:"",name:"Tacho",ic:"🕒",fuel:false}};let tab=MODE==="inter"?"I":"T";const curMap={T:null,I:null,E:null,W:null};
 let S={inv:{},manual:{},excl:{},upd:""},cur=null;
 try{const r=JSON.parse(localStorage.getItem(KEY)||"null");if(r)S=Object.assign(S,r)}catch(e){}
 S.manual=S.manual||{};S.excl=S.excl||{};S.eko=S.eko||{};S.shift=S.shift||{};const CUT=20;
@@ -343,6 +343,7 @@ $("next").onclick=()=>{const ms=months(build()),i=ms.indexOf(cur);if(i<ms.length
 function setTab(t){curMap[tab]=cur;tab=t;cur=curMap[t]||null;$("ttl").textContent=CO[t].name;{const e=t==="E"||t==="W";$("lg").style.display=e?"none":"block";$("em").style.display=e?"block":"none";$("em").textContent=e?CO[t].ic:""}$("tT").className=t==="T"?"":"sec";$("tI").className=t==="I"?"":"sec";$("tE").className=t==="E"?"":"sec";$("tW").className=t==="W"?"":"sec";render()}
 $("tT").onclick=()=>setTab("T");$("tI").onclick=()=>setTab("I");$("tE").onclick=()=>setTab("E");$("tW").onclick=()=>setTab("W");
 function imp(xml){try{const n=parse(xml);cur=null;curMap.T=null;curMap.I=null;render();return n}catch(e){return -1}}
+if(MODE==="inter"){document.querySelector(".tabs").style.display="none";$("ttl").textContent=CO.I.name;document.title="InterPay"}
 $("tI").className="sec";render();
 </script>
 <div id="st" style="text-align:center;font-size:11px;color:var(--mut,#8b95a5);margin-top:18px"></div>
