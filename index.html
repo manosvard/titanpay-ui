@@ -32,6 +32,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 summary{font-weight:600}
 .tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{margin-top:0;padding:10px 4px;font-size:14px;min-width:0;white-space:nowrap}
 input[type=date]{min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;display:block;margin-top:4px;text-align:center;height:46px}
+.inter .mut{font-size:16px}.inter .ln{font-size:17px}.inter .ln.i{font-size:17px}.inter .wr{font-size:16px}.inter label{font-size:16px}.inter [style*="font-size:11px"]{font-size:14px!important}.inter [style*="font-size:12px"]{font-size:15px!important}.inter [style*="font-size:13px"]{font-size:16px!important}
 </style>
 </head>
 <body>
@@ -343,7 +344,7 @@ $("next").onclick=()=>{const ms=months(build()),i=ms.indexOf(cur);if(i<ms.length
 function setTab(t){curMap[tab]=cur;tab=t;cur=curMap[t]||null;$("ttl").textContent=CO[t].name;{const e=t==="E"||t==="W";$("lg").style.display=e?"none":"block";$("em").style.display=e?"block":"none";$("em").textContent=e?CO[t].ic:""}$("tT").className=t==="T"?"":"sec";$("tI").className=t==="I"?"":"sec";$("tE").className=t==="E"?"":"sec";$("tW").className=t==="W"?"":"sec";render()}
 $("tT").onclick=()=>setTab("T");$("tI").onclick=()=>setTab("I");$("tE").onclick=()=>setTab("E");$("tW").onclick=()=>setTab("W");
 function imp(xml){try{const n=parse(xml);cur=null;curMap.T=null;curMap.I=null;render();return n}catch(e){return -1}}
-if(MODE==="inter"){$("tT").style.display="none";$("tE").style.display="none";$("ttl").textContent=CO.I.name;document.title="InterPay";$("tI").className="";$("tW").className="sec"}else{$("tI").className="sec"}
+if(MODE==="inter"){document.documentElement.classList.add("inter");$("tT").style.display="none";$("tE").style.display="none";$("ttl").textContent=CO.I.name;document.title="InterPay";$("tI").className="";$("tW").className="sec"}else{$("tI").className="sec"}
 render();
 </script>
 <div id="st" style="text-align:center;font-size:11px;color:var(--mut,#8b95a5);margin-top:18px"></div>
