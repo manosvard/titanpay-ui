@@ -1,0 +1,11 @@
+{
+  "android": {
+    "code": 3,
+    "url": "https://github.com/manosvard/titanpay-ui/releases/download/android-3/InterPay.apk",
+    "notes": "Νέα έκδοση InterPay."
+  },
+  "ios": {
+    "build": 27,
+    "url": "https://github.com/manosvard/titanpay-ui/releases/download/ios-27/TitanPay.ipa"
+  }
+}
