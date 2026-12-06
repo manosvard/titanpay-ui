@@ -37,7 +37,7 @@ input[type=date]{min-width:0;max-width:100%;box-sizing:border-box;-webkit-appear
 #eye{flex:none;width:44px;height:44px;margin:-8px -11px -8px 0;padding:0;background:none;border:0;color:var(--mut);display:flex;align-items:center;justify-content:center}
 #eye svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #eye .off{display:none}.hide #eye .on{display:none}.hide #eye .off{display:block}
-.amt{transition:filter .2s}.hide .amt{filter:blur(9px);-webkit-filter:blur(9px)}
+.amt{transition:color .2s,text-shadow .2s}.hide .amt{color:transparent!important;text-shadow:0 0 12px var(--tx),0 0 12px var(--tx);-webkit-user-select:none}.hide .big .amt{text-shadow:0 0 20px var(--ac),0 0 20px var(--ac)}.hide .mut .amt,.hide .ln.mut .amt{text-shadow:0 0 11px var(--mut),0 0 11px var(--mut)}
 </style>
 </head>
 <body>
