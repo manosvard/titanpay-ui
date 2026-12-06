@@ -33,7 +33,8 @@ summary{font-weight:600}
 .tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{margin-top:0;padding:10px 4px;font-size:14px;min-width:0;white-space:nowrap}
 input[type=date]{min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;display:block;margin-top:4px;text-align:center;height:46px}
 .inter .mut{font-size:16px}.inter .ln{font-size:17px}.inter .ln.i{font-size:17px}.inter .wr{font-size:16px}.inter label{font-size:16px}.inter [style*="font-size:11px"]{font-size:14px!important}.inter [style*="font-size:12px"]{font-size:15px!important}.inter [style*="font-size:13px"]{font-size:16px!important}
-#eye{position:fixed;top:0;left:6px;width:38px;height:38px;margin:0;padding:0;z-index:21;background:none;border:0;color:var(--mut);display:flex;align-items:center;justify-content:center}
+.bigrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#eye{flex:none;width:44px;height:44px;margin:-8px -11px -8px 0;padding:0;background:none;border:0;color:var(--mut);display:flex;align-items:center;justify-content:center}
 #eye svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #eye .off{display:none}.hide #eye .on{display:none}.hide #eye .off{display:block}
 .amt{transition:filter .2s}.hide .amt{filter:blur(9px);-webkit-filter:blur(9px)}
@@ -60,6 +61,7 @@ S.manual=S.manual||{};S.excl=S.excl||{};S.eko=S.eko||{};S.shift=S.shift||{};cons
 for(const k of Object.keys(S.manual)){if(k.length===10){S.manual[k.slice(0,7)]=S.manual[k];delete S.manual[k]}}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id);
+const EYE='<button id="eye" aria-label="Εμφάνιση/απόκρυψη ποσών"><svg class="on" viewBox="0 0 24 24"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10.5 7 10.5 7a17 17 0 0 1-3.2 4M6.6 6.6C3.4 8.6 1.5 12 1.5 12S5.5 19 12 19a10 10 0 0 0 4.3-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>';
 const eur=n=>n.toLocaleString("el-GR",{style:"currency",currency:"EUR"});
 const fd=iso=>iso.split("-").reverse().join("/");
 const MN=["Ιανουάριος","Φεβρουάριος","Μάρτιος","Απρίλιος","Μάιος","Ιούνιος","Ιούλιος","Αύγουστος","Σεπτέμβριος","Οκτώβριος","Νοέμβριος","Δεκέμβριος"];
@@ -136,7 +138,7 @@ function render(){
   const fu=CO[tab].fuel,wm=wmOf(cur),ek=S.eko[wm],open=wm>=today().slice(0,7);
   const src=!fu?"n":(ek!==undefined?"e":"x"),f=!fu?0:(ek!==undefined?ek:g.fuel),net=g.inc-(fu?g.tpy:0)-f,past=g.p<today();
   const im=wmOf(cur).slice(0,0)||imOf(cur),pend=g.inc===0,part=!pend&&im===today().slice(0,7)&&+today().slice(8)<=12;
-  let h='<div class="card"><div class="mut">'+(past?'Εισπράχθηκε':'Θα εισπράξεις')+' στις '+fd(g.p)+'</div>'+(pend?'<div class="big" style="font-size:24px;color:var(--mut)">Αναμένονται τιμολόγια ('+mlab(im)+')</div>':'<div class="big">'+eur(net)+'</div>')
+  let h='<div class="card"><div class="mut">'+(past?'Εισπράχθηκε':'Θα εισπράξεις')+' στις '+fd(g.p)+'</div>'+'<div class="bigrow">'+(pend?'<div class="big" style="font-size:24px;color:var(--mut)">Αναμένονται τιμολόγια ('+mlab(im)+')</div>':'<div class="big">'+eur(net)+'</div>')+EYE+'</div>'
    +'<div class="ln mut"><span>Τιμολόγια δρομολογίων</span><span>+'+eur(g.inc)+'</span></div>'
    +(fu?'<div class="ln mut"><span>Κρατήσεις ΤΠΥ</span><span>−'+eur(g.tpy)+'</span></div>'
    +'<div class="ln mut"><span>Πετρέλαια</span><span>−'+eur(f)+'</span></div>':'');
@@ -351,7 +353,6 @@ function imp(xml){try{const n=parse(xml);cur=null;curMap.T=null;curMap.I=null;re
 if(MODE==="inter"){document.documentElement.classList.add("inter");$("tT").style.display="none";$("tE").style.display="none";$("ttl").textContent=CO.I.name;document.title="InterPay";$("tI").className="";$("tW").className="sec"}else{$("tI").className="sec"}
 render();
 </script>
-<button id="eye" aria-label="Εμφάνιση/απόκρυψη ποσών"><svg class="on" viewBox="0 0 24 24"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10.5 7 10.5 7a17 17 0 0 1-3.2 4M6.6 6.6C3.4 8.6 1.5 12 1.5 12S5.5 19 12 19a10 10 0 0 0 4.3-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
 <div id="st" style="text-align:center;font-size:11px;color:var(--mut,#8b95a5);margin-top:18px"></div>
 <script>function setStatus(t){document.getElementById("st").textContent=t}</script>
 <script>
@@ -373,11 +374,11 @@ try{wrap(host)}catch(e){}
 mo.observe(host,{childList:true,subtree:true,characterData:true});
 const root=document.documentElement;
 try{if(localStorage.getItem("hideAmt")==="1")root.classList.add("hide")}catch(e){}
-document.getElementById("eye").onclick=()=>{
+document.addEventListener("click",ev=>{if(!ev.target.closest||!ev.target.closest("#eye"))return;
   const h=root.classList.toggle("hide");
   try{localStorage.setItem("hideAmt",h?"1":"0")}catch(e){}
   try{window.webkit.messageHandlers.native.postMessage({a:"haptic"})}catch(e){}
-};
+});
 })();
 </script>
 </body>
