@@ -1,8 +1,8 @@
 {
   "android": {
-    "code": 3,
+    "code": 4,
     "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay.apk",
-    "notes": "Νέα έκδοση InterPay."
+    "notes": "Δοκιμαστική ενημέρωση (έκδοση 4)."
   },
   "ios": {
     "build": 28,
