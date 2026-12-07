@@ -373,7 +373,7 @@ const mo=new MutationObserver(()=>{if(sched)return;sched=true;requestAnimationFr
 try{wrap(host)}catch(e){}
 mo.observe(host,{childList:true,subtree:true,characterData:true});
 const root=document.documentElement;
-if(MODE==="full"){root.classList.add("hide");document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")root.classList.add("hide")})}
+root.classList.add("hide");document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")root.classList.add("hide")});
 document.addEventListener("click",ev=>{if(!ev.target.closest||!ev.target.closest("#eye"))return;
   const h=root.classList.toggle("hide");
   try{window.webkit.messageHandlers.native.postMessage({a:"haptic"})}catch(e){}
