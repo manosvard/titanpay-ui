@@ -430,7 +430,9 @@ async function impDlv(t){
   if(r.error==="key")return -1;
   S.dlvMore=!!r.more;
   // script v2 φέρνει και σημειώματα πληρωμής: την πρώτη φορά ζητάμε όλο το διάστημα (150 μέρες), για να έρθουν και τα παλιά
-  if(S.payAllReq&&!r.more)S.payAll=true;S.payAllReq=0;S.gsv=r.v||1;
+  if(S.payAllReq&&!r.more)S.payAll=true;S.payAllReq=0;
+  // script v3: στέλνει και το 2ο PDF όταν ΤΙΤΑΝ και ΙΝΤΕΡΜΠΕΤΟΝ είναι στο ίδιο email (η v2 το έχανε) → ξαναζητάμε μία φορά 12 μήνες
+  if((r.v||1)>=3&&(S.gsv||1)<3)S.payAll=false;S.gsv=r.v||1;
   const files=r.files||[];if(!files.length){save();return 0}
   const lib=await pdfjsLoad();let n=0;
   for(const f of files){
