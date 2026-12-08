@@ -1,8 +1,8 @@
 {
   "android": {
-    "code": 7,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-7.apk",
-    "notes": "Η εφαρμογή απλώνεται ως τις άκρες της οθόνης."
+    "code": 8,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-8.apk",
+    "notes": "Φορτώσεις από το Gmail κάτω από τα τιμολόγια δρομολογίων."
   },
   "ios": {
     "build": 36,
