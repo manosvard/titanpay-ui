@@ -152,7 +152,9 @@ function render(){
   else if(src==="e")h+='<div class="mut" style="margin-top:8px">Πετρέλαια: αυτόματα από την κάρτα ΕΚΟ ('+mlab(wm)+')'+(open?' · ο μήνας δεν έχει κλείσει, το ποσό δεν είναι τελικό':'')+'</div>';
   h+='</div><div class="card"><b>Παραστατικά</b>';
   g.items.sort((a,b)=>a.x.d.localeCompare(b.x.d)).forEach(it=>{
-    h+='<div class="ln i'+(it.st==="p"?' x':'')+'"><span>'+fd(it.x.d)+' · '+(isOwn(it.x)?'Δικό σου τιμολόγιο':it.k==="inc"?'Δρομολόγια':'ΤΠΥ')+' '+(it.x.series?it.x.series+'-':'')+it.x.aa+(it.st==="p"?' · έκτακτο, δεν υπολογίζεται':'')+'</span><span>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>';
+    const dv=it.k==="inc"&&dlvOf(it.x),op=dv&&dlvOpen===it.id;
+    h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+fd(it.x.d)+' · '+(isOwn(it.x)?'Δικό σου τιμολόγιο':it.k==="inc"?'Δρομολόγια':'ΤΠΥ')+' '+(it.x.series?it.x.series+'-':'')+it.x.aa+(it.st==="p"?' · έκτακτο, δεν υπολογίζεται':'')+(dv?dlvLine({...it.x,id:it.id}):'')+'</span><span>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>';
+    if(op)h+=dlvBox(it.x);
   });
   $("main").innerHTML=h+'</div>'+cdCard();
 }
@@ -360,6 +362,105 @@ function impEko(t){
     S.ekoTx=a.filter(x=>x.type==="ER"&&x.status==="B").map(x=>({d:x.date,v:+x.totalValue||0,q:(x.products||[]).reduce((s,p)=>s+(+p.quantity||0),0),n:(x.products||[]).reduce((s,p)=>s+(+p.netValue||0),0),loc:String(x.locationName||"").replace(/\u00a0/g," ").trim()}));
     save();render();return Object.keys(o).length;
   }catch(e){return 0}
+}
+// ---- Καταστάσεις παραδόσεων (PDF από το Gmail μέσω του Apps Script, βλ. TitanPay/gmail-script) ----
+S.dlv=S.dlv||{};S.dlvSeen=S.dlvSeen||{};let dlvOpen=null,dlvAllOpen=false;
+const PDFJS="https://manosvard.github.io/titanpay-ui/vendor/pdfjs-3.11.174/";
+let pdfjsP=null;
+function pdfjsLoad(){
+  if(pdfjsP)return pdfjsP;
+  const sc=src=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>ko(new Error("Δεν φορτώθηκε το "+src));document.head.appendChild(s)});
+  // ο worker φορτώνεται ως απλό script, ώστε το pdf.js να δουλεύει στο ίδιο thread (η σελίδα έχει άλλο origin από το Pages)
+  pdfjsP=sc(PDFJS+"pdf.worker.min.js").then(()=>sc(PDFJS+"pdf.min.js")).then(()=>{const l=window.pdfjsLib;l.GlobalWorkerOptions.workerSrc=PDFJS+"pdf.worker.min.js";return l}).catch(e=>{pdfjsP=null;throw e});
+  return pdfjsP;
+}
+async function dlvParse(pdfjs,bytes){
+  const doc=await pdfjs.getDocument({data:bytes,verbosity:0,isEvalSupported:false}).promise;
+  const out={co:"",truck:"",tpy:"",rows:[],tot:null};
+  const num=s=>parseFloat(String(s||"").replace(/\./g,"").replace(",","."));
+  const HK={"ΣΤΟΙΧΕΙΟ":"doc","ΑΠΟΣΤΟΛΕΑΣ":"from","ΠΑΡΑΛΗΠΤΗΣ":"to","ΠΡΟΟΡΙΣΜΟΣ":"dest","ΕΙΔΟΣ":"kind","ΠΟΣΟΤΗΤΑ":"q","ΜΜ":"mm","ΚΟΜΙΣΤΡΑ":"fare","ΦΠΑ":"vat","ΣΥΝΟΛΟ":"sum","ΝΟΜ":"cur"};
+  let cur=null;
+  for(let pn=1;pn<=doc.numPages;pn++){
+    const tc=await (await doc.getPage(pn)).getTextContent(),L={};
+    for(const it of tc.items){if(!it.str)continue;const y=Math.round(it.transform[5]);(L[y]=L[y]||[]).push({x:it.transform[4],s:it.str})}
+    const ys=Object.keys(L).map(Number).sort((a,b)=>b-a);
+    const line=y=>L[y].sort((a,b)=>a.x-b.x).map(i=>i.s).join("").replace(/\s+/g," ").trim();
+    let H=null,m;
+    for(const y of ys){const t=line(y);
+      if(pn===1&&!out.co&&t)out.co=t.replace(/\s*Σελίδα.*$/,"").trim();
+      if((m=t.match(/ΑΡΙΘΜΟΣ ΑΥΤΟΚΙΝΗΤΟΥ\s*:\s*(\S+)/)))out.truck=m[1];
+      if((m=t.match(/ΕΣΩΤΕΡΙΚΗ ΑΡΙΘΜΗΣΗ\s*:\s*ΤΠΥ\s*(\d+)/)))out.tpy=m[1];
+      if(!H&&/ΣΤΟΙΧΕΙΟ/.test(t)&&/ΑΠΟΣΤΟΛΕΑΣ/.test(t)){H={};for(const i of L[y]){const k=HK[i.s.trim()];if(k&&H[k]===undefined)H[k]=i.x}}
+    }
+    if(!H||["doc","from","to","dest","kind","q","fare","vat","sum"].some(k=>H[k]===undefined))continue;
+    const B=[["doc",H.doc-12],["from",H.from-12],["to",H.to-12],["dest",H.dest-12],["kind",H.kind-22],["q",H.q-12],["mm",(H.mm||H.q+40)-8],["fare",H.fare-12],["vat",H.vat-15],["sum",H.sum-15],["cur",(H.cur||H.sum+50)-6]];
+    const col=x=>{let c="dt";for(const [k,b] of B)if(x>=b)c=k;return c};
+    let inT=false;
+    for(const y of ys){const t=line(y);
+      if(/ΣΤΟΙΧΕΙΟ/.test(t)&&/ΑΠΟΣΤΟΛΕΑΣ/.test(t)){inT=true;continue}
+      if(!inT||/^ΜΕΤΑΦΟΡΑΣ/.test(t))continue;
+      if(/^(ΜΕΡΙΚΟ|ΓΕΝΙΚΟ) ΣΥΝΟΛΟ/.test(t)){if(/^ΓΕΝΙΚΟ/.test(t)){const n=t.match(/[\d.]+,\d+/g)||[];if(n.length>=4)out.tot={q:num(n[0]),fare:num(n[1]),vat:num(n[2]),sum:num(n[3])}}cur=null;continue}
+      const c={};for(const i of L[y]){const k=col(i.x);c[k]=(c[k]||"")+i.s}
+      const dm=(c.dt||"").match(/(\d{2})\.(\d{2})\.(\d{4})/);
+      if(dm){cur={d:dm[3]+"-"+dm[2]+"-"+dm[1],q:num(c.q),fare:num(c.fare),vat:num(c.vat)};for(const k of ["doc","from","to","dest","kind"])cur[k]=(c[k]||"").trim();out.rows.push(cur);continue}
+      if(cur)for(const k of ["doc","from","to","dest","kind"])if(c[k]&&c[k].trim())cur[k]=(cur[k]+" "+c[k].trim()).trim();
+    }
+  }
+  for(const r of out.rows){for(const k of ["doc","from","to","dest","kind"])r[k]=r[k].replace(/\s+/g," ").replace(/ \./g,".").replace(/\. (?=\S)/g,".").trim();
+    r.kind=r.kind.replace(/^.*?:\s*/,"");r.doc=r.doc.replace(/\s/g,"")}
+  return out;
+}
+// τι ζητάμε από το script: μόνο όσα δεν έχουμε ήδη
+function dlvQ(){
+  const ds=Object.values(S.dlvSeen).filter(Boolean).sort();let after="";
+  if(ds.length&&!S.dlvMore){const t=new Date(ds[ds.length-1]-5*864e5);after=t.getFullYear()+"/"+String(t.getMonth()+1).padStart(2,"0")+"/"+String(t.getDate()).padStart(2,"0")}
+  const skip=Object.keys(S.dlvSeen).filter(n=>!after||S.dlvSeen[n]>=Date.parse(after.replace(/\//g,"-"))).join(",");
+  return (after?"&after="+encodeURIComponent(after):"")+(skip?"&skip="+encodeURIComponent(skip):"");
+}
+async function impDlv(t){
+  const r=JSON.parse(t);
+  if(r.error==="key")return -1;
+  S.dlvMore=!!r.more;
+  const files=r.files||[];if(!files.length){save();return 0}
+  const lib=await pdfjsLoad();let n=0;
+  for(const f of files){
+    try{
+      const bin=atob(f.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+      const p=await dlvParse(lib,u);
+      const afm=/ΤΙΤΑΝ|TITAN/.test(p.co)?CO.T.afm:/ΙΝΤΕΡΜΠΕΤΟΝ|INTERBETON/.test(p.co)?CO.I.afm:"";
+      if(afm&&p.tpy&&p.rows.length){
+        const T={};for(const x of p.rows){const k=x.doc||x.d+x.to;const z=T[k]=T[k]||{d:x.d,doc:x.doc,from:x.from,to:x.to,dest:x.dest,kind:x.kind,q:x.q,f:0,v:0};z.f+=x.fare;z.v+=x.vat}
+        S.dlv[afm+"|"+p.tpy]={truck:p.truck,tot:p.tot,trips:Object.values(T).map(z=>({...z,f:Math.round(z.f*100)/100,v:Math.round(z.v*100)/100})).sort((a,b)=>a.d.localeCompare(b.d))};n++;
+      }
+      S.dlvSeen[f.name]=f.date||Date.now();
+    }catch(e){}
+  }
+  save();render();return n;
+}
+function dlvOf(x){return x&&S.dlv[x.iss+"|"+x.aa]||null}
+function dlvT(id){dlvOpen=dlvOpen===id?null:id;dlvAllOpen=false;render()}
+function dlvAll(){dlvAllOpen=!dlvAllOpen;render()}
+const t1=n=>n.toLocaleString("el-GR",{maximumFractionDigits:1});
+const plc=s=>esc(s.replace(/^Μονάδα Ετ\.?\s*Σκυροδ\.?\s*/,"Σκυρ/μα ").replace(/\s+(ΑΕ|Α\.Ε\.)$/,"").split(",")[0]);
+function dlvSum(D){const q=D.trips.reduce((a,z)=>a+z.q,0),ds=D.trips.map(z=>z.d),a=ds[0],b=ds[ds.length-1];
+  const per=a&&a.slice(0,7)===b.slice(0,7)?MN[+a.slice(5,7)-1]:(a?fd(a).slice(0,5)+"–"+fd(b).slice(0,5):"");return {n:D.trips.length,q,per,a,b}}
+function dlvKind(D){const c={};for(const z of D.trips)c[z.kind]=(c[z.kind]||0)+1;return (Object.entries(c).sort((a,b)=>b[1]-a[1])[0]||[""])[0]}
+function dlvLine(x){const D=dlvOf(x);if(!D)return"";const s=dlvSum(D);return '<br><span class="mut">'+s.n+' φορτώσεις · '+t1(s.q)+' τόνοι · '+s.per+' '+(dlvOpen===x.id?'⌃':'⌄')+'</span>'}
+function dlvBox(x){
+  const D=dlvOf(x),s=dlvSum(D),fare=D.trips.reduce((a,z)=>a+z.f,0),vat=D.trips.reduce((a,z)=>a+z.v,0),ok=Math.abs(fare+vat-x.g)<0.06;
+  let h='<div style="background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin:4px 0 8px;font-size:14px;cursor:default" onclick="event.stopPropagation()">'
+   +'<div class="mut">Φορτηγό '+esc(D.truck)+' · '+fd(s.a)+' έως '+fd(s.b)+'</div>'
+   +'<div class="ln"><span>Φορτώσεις</span><b>'+s.n+'</b></div><div class="ln"><span>Τόνοι '+esc(dlvKind(D).toLowerCase())+'</span><b>'+t1(s.q)+'</b></div>'
+   +'<div class="ln"><span>Κόμιστρα</span><span>'+eur(fare)+'</span></div><div class="ln"><span>ΦΠΑ</span><span>'+eur(vat)+'</span></div><div class="ln"><b>Σύνολο</b><b>'+eur(fare+vat)+'</b></div>'
+   +(ok?'<div class="mut">✓ Ίδιο ποσό με το τιμολόγιο στο myDATA</div>':'<div class="wr">⚠ Διαφέρει από το τιμολόγιο στο myDATA ('+eur(x.g)+')</div>');
+  const G={};for(const z of D.trips){const k=plc(z.to);const g=G[k]=G[k]||{n:0,q:0,f:0,dest:plc(z.dest)};g.n++;g.q+=z.q;g.f+=z.f}
+  h+='<div class="mut" style="margin-top:10px;font-weight:600">Ανά πελάτη</div>';
+  for(const [k,g] of Object.entries(G).sort((a,b)=>b[1].f-a[1].f))h+='<div class="ln" style="border-top:1px solid var(--bd)"><span>'+k+'<br><span class="mut">'+g.dest+' · '+g.n+' φορτ. · '+t1(g.q)+' τ</span></span><span>'+eur(g.f)+'</span></div>';
+  h+='<div class="mut" style="margin-top:10px;font-weight:600">Φορτώσεις</div>';
+  const L=dlvAllOpen?D.trips:D.trips.slice(0,6);
+  for(const z of L)h+='<div class="ln" style="border-top:1px solid var(--bd)"><span>'+fd(z.d).slice(0,5)+' · '+plc(z.to)+'<br><span class="mut">'+plc(z.from)+' → '+plc(z.dest)+' · '+t1(z.q)+' τ</span></span><span>'+eur(z.f)+'</span></div>';
+  if(D.trips.length>6)h+='<button class="sec" style="margin-top:8px;padding:10px;font-size:14px" onclick="event.stopPropagation();dlvAll()">'+(dlvAllOpen?'Λιγότερες':'Όλες οι '+D.trips.length+' φορτώσεις ›')+'</button>';
+  return h+'</div>';
 }
 $("prev").onclick=()=>{const ms=months(build()),i=ms.indexOf(cur);if(i>0){cur=ms[i-1];render()}};
 $("next").onclick=()=>{const ms=months(build()),i=ms.indexOf(cur);if(i<ms.length-1){cur=ms[i+1];render()}};
