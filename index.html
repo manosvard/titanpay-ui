@@ -137,7 +137,7 @@ function render(){
   $("mname").textContent=mlab(cur);
   $("prev").disabled=i<=0;$("next").disabled=i>=ms.length-1;
   const g=G[cur];
-  if(!g){$("main").innerHTML='<div class="card mut">Δεν υπάρχουν παραστατικά για πληρωμή αυτόν τον μήνα.</div>';return}
+  if(!g){$("main").innerHTML='<div class="card mut">Δεν υπάρχουν παραστατικά για πληρωμή αυτόν τον μήνα.</div>'+cdCard();return}
   const fu=CO[tab].fuel,wm=wmOf(cur),ek=S.eko[wm],open=wm>=today().slice(0,7);
   const src=!fu?"n":(ek!==undefined?"e":"x"),f=!fu?0:(ek!==undefined?ek:g.fuel),net=g.inc-(fu?g.tpy:0)-f,past=g.p<today();
   const im=wmOf(cur).slice(0,0)||imOf(cur),pend=g.inc===0,part=!pend&&im===today().slice(0,7)&&+today().slice(8)<=12;
@@ -154,7 +154,20 @@ function render(){
   g.items.sort((a,b)=>a.x.d.localeCompare(b.x.d)).forEach(it=>{
     h+='<div class="ln i'+(it.st==="p"?' x':'')+'"><span>'+fd(it.x.d)+' · '+(isOwn(it.x)?'Δικό σου τιμολόγιο':it.k==="inc"?'Δρομολόγια':'ΤΠΥ')+' '+(it.x.series?it.x.series+'-':'')+it.x.aa+(it.st==="p"?' · έκτακτο, δεν υπολογίζεται':'')+'</span><span>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>';
   });
-  $("main").innerHTML=h+'</div>';
+  $("main").innerHTML=h+'</div>'+cdCard();
+}
+// μέρες μέχρι την επόμενη πληρωμή (ίδιες ημερομηνίες με pay())
+function cdCard(){
+  const td=today(),[y,m]=td.split("-").map(Number),pd=a=>pay(y,m,a);
+  let a=0;while(pd(a)<td)a++;
+  const nx=pd(a),pv=pd(a-1),D=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)),dd=Math.round((D(nx)-D(td))/864e5);
+  const pc=Math.max(0,Math.min(100,Math.round((D(td)-D(pv))/(D(nx)-D(pv))*100))),dm=s=>s.slice(8,10)+"/"+s.slice(5,7);
+  const wd=["Κυριακή","Δευτέρα","Τρίτη","Τετάρτη","Πέμπτη","Παρασκευή","Σάββατο"][new Date(D(nx)).getUTCDay()];
+  return '<div class="card"><b>Μέχρι την πληρωμή</b>'
+   +(dd===0?'<div style="font-size:24px;font-weight:700;color:var(--ac);margin-top:6px">Σήμερα είναι μέρα πληρωμής</div>'
+   :'<div style="display:flex;align-items:baseline;gap:8px;margin-top:6px"><span style="font-size:30px;font-weight:700">'+dd+'</span><span class="mut">'+(dd===1?'μέρα':'μέρες')+' ('+wd+' '+dm(nx)+')</span></div>')
+   +'<div style="height:8px;border-radius:4px;background:var(--bd);margin:10px 0 6px;overflow:hidden"><div style="height:100%;width:'+(dd===0?100:pc)+'%;background:var(--ac)"></div></div>'
+   +'<div class="ln mut" style="padding:0"><span>Προηγούμενη: '+dm(pv)+'</span><span>Επόμενη: '+dm(nx)+'</span></div></div>';
 }
 function imOf(pm){let [y,m]=pm.split("-").map(Number);m-=2;if(m<1){m+=12;y--}return y+"-"+String(m).padStart(2,"0")}
 const athD=iso=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Athens"}).format(new Date(iso));
