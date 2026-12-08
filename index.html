@@ -86,7 +86,8 @@ function parse(xml){
     if(!date)continue;
     const id=txt(inv,"mark")||[iss,series,aa,date].join("-");
     if(!S.inv[id])n++;
-    S.inv[id]={iss,cp,series,aa,d:date,g,fu:txt(h,"fuelInvoice")==="true",pt:[...inv.getElementsByTagNameNS("*","paymentMethodDetails")].map(p=>txt(p,"type")).join(",")};
+    const fu=txt(h,"fuelInvoice")==="true";let l=0;if(fu)for(const r of inv.getElementsByTagNameNS("*","invoiceDetails"))if(txt(r,"measurementUnit")==="3")l+=parseFloat(txt(r,"quantity"))||0;
+    S.inv[id]={iss,cp,series,aa,d:date,g,n:parseFloat(txt(s,"totalNetValue"))||0,l:Math.round(l*100)/100,fu,pt:[...inv.getElementsByTagNameNS("*","paymentMethodDetails")].map(p=>txt(p,"type")).join(",")};
   }
   S.upd=new Date().toISOString();save();return n;
 }
@@ -163,7 +164,7 @@ function render(){
     h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+fd(it.x.d)+' · '+(isOwn(it.x)?'Δικό σου τιμολόγιο':it.k==="inc"?'Δρομολόγια':'ΤΠΥ')+' '+(it.x.series?it.x.series+'-':'')+it.x.aa+(it.st==="p"?' · έκτακτο, δεν υπολογίζεται':'')+(dv?dlvLine({...it.x,id:it.id}):'')+(own.length?payBadge(it,M,pays.length>0,late,g.p):'')+'</span><span>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>';
     if(op)h+=dlvBox(it.x);
   });
-  $("main").innerHTML=h+'</div>'+unpaidCard(G,M,own)+cdCard();
+  $("main").innerHTML=h+'</div>'+unpaidCard(G,M,own)+fuelCards(g)+cdCard();
 }
 // μέρες μέχρι την επόμενη πληρωμή (ίδιες ημερομηνίες με pay())
 function cdCard(){
@@ -474,6 +475,45 @@ function dlvBox(x){
   for(const z of L)h+='<div class="ln" style="border-top:1px solid var(--bd)"><span>'+fd(z.d).slice(0,5)+' · '+plc(z.to)+'<br><span class="mut">'+plc(z.from)+' → '+plc(z.dest)+' · '+t1(z.q)+' τ</span></span><span>'+eur(z.f)+'</span></div>';
   if(D.trips.length>6)h+='<button class="sec" style="margin-top:8px;padding:10px;font-size:14px" onclick="event.stopPropagation();dlvAll()">'+(dlvAllOpen?'Λιγότερες':'Όλες οι '+D.trips.length+' φορτώσεις ›')+'</button>';
   return h+'</div>';
+}
+// ---- Κόστος καυσίμου ανά τόνο ανά μήνα (μόνο TITAN). Ανά διαδρομή: όταν έρθουν χιλιόμετρα από τη RIO ----
+// ανεφοδιασμοί μόνο για το TITAN: από την κάρτα ΕΚΟ (αλλιώς myDATA). Ποσά χωρίς ΦΠΑ. Στο InterPay όχι (απόφαση Manos 8/12: το myDATA του πατέρα δεν ξεχωρίζει φορτηγό από ΙΧ).
+function fuelEv(){
+  if(tab==="T"){
+    if(S.ekoTx&&S.ekoTx.length)return S.ekoTx.filter(x=>x.v>0).map(x=>({d:athD(x.d),v:x.n>0?x.n:x.v/1.24,l:x.q}));
+    return Object.values(S.inv).filter(x=>kind(x)==="fuel").map(x=>({d:x.d,v:x.n||x.g/1.24,l:x.l||0}));
+  }
+  return [];
+}
+function fuelTrips(){const a=CO[tab].afm,T=[];for(const [k,D] of Object.entries(S.dlv))if(k.split("|")[0]===a)for(const z of D.trips)T.push(z);return T.sort((x,y)=>x.d.localeCompare(y.d))}
+const mAdd=(k,n)=>{let [y,m]=k.split("-").map(Number);m+=n;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return y+"-"+String(m).padStart(2,"0")};
+function fuelCards(g){
+  const F=fuelEv(),T=fuelTrips();if(!F.length||!T.length)return"";
+  // μήνας φορτώσεων: αυτός των φορτώσεων που πληρώνονται τον επιλεγμένο μήνα
+  const c={};for(const it of g.items){const D=it.k==="inc"&&dlvOf(it.x);if(D)for(const z of D.trips)c[z.d.slice(0,7)]=(c[z.d.slice(0,7)]||0)+1}
+  const M=(Object.entries(c).sort((a,b)=>b[1]-a[1])[0]||[wmOf(cur)])[0];
+  const mon=k=>{const t=T.filter(z=>z.d.slice(0,7)===k),f=F.filter(e=>e.d.slice(0,7)===k);return {n:t.length,q:t.reduce((a,z)=>a+z.q,0),fare:t.reduce((a,z)=>a+z.f,0),v:f.reduce((a,e)=>a+e.v,0),l:f.reduce((a,e)=>a+e.l,0)}};
+  const m=mon(M),src=tab==="T"&&S.ekoTx&&S.ekoTx.length?"ΕΚΟ":"myDATA";
+  if(!m.n)return"";
+  const open=M>=today().slice(0,7);let h;
+  if(!m.v)h='<div class="card"><b>⛽ Καύσιμο ανά τόνο · '+mlab(M)+'</b><div class="mut" style="margin-top:6px">Δεν βρέθηκαν ανεφοδιασμοί ('+src+') μέσα στον μήνα, άρα δεν βγαίνει κόστος ανά τόνο. '+m.n+(m.n===1?' φόρτωση':' φορτώσεις')+' · '+t1(m.q)+' τ.</div></div>';
+  else{
+  const pt=m.v/m.q,pc=Math.round(m.v/m.fare*100);
+  h='<div class="card"><b>⛽ Καύσιμο ανά τόνο · '+mlab(M)+'</b>'
+   +'<div style="display:flex;align-items:baseline;gap:8px;margin-top:6px"><span class="big">'+eur(pt)+'</span><span class="mut">ανά τόνο</span></div>'
+   +'<div class="ln mut"><span>Καύσιμα ('+src+', χωρίς ΦΠΑ)</span><span>'+eur(m.v)+(m.l?' · '+lt(m.l):'')+'</span></div>'
+   +'<div class="ln mut"><span>Τόνοι ('+m.n+' φορτώσεις)</span><span>'+t1(m.q)+' τ</span></div>'
+   +'<div class="ln mut"><span>Κόμιστρα</span><span>'+eur(m.fare)+'</span></div>'
+   +'<div class="ln" style="border-top:1px solid var(--bd)"><span>Τα καύσιμα είναι το</span><b style="color:'+(pc>=50?'var(--bad)':pc>=35?'var(--wr)':'var(--ac)')+'">'+pc+'% του κομίστρου</b></div>'
+   +'<div style="height:8px;border-radius:4px;background:var(--bd);margin:4px 0;overflow:hidden"><div style="height:100%;width:'+Math.min(100,pc)+'%;background:'+(pc>=50?'var(--bad)':pc>=35?'var(--wr)':'var(--ac)')+'"></div></div>'
+   +'<div class="ln mut" style="border-top:1px solid var(--bd)"><span>Ανά φόρτωση</span><span>'+eur(m.v/m.n)+(m.l?' · '+lt(m.l/m.n):'')+'</span></div>';
+  const B=[];for(let i=-5;i<=0;i++){const k=mAdd(M,i),o=mon(k);if(o.n&&o.v)B.push({k,p:o.v/o.q})}
+  if(B.length>1){const mx=Math.max(...B.map(b=>b.p));
+    h+='<div class="mut" style="margin-top:10px">Τελευταίοι μήνες (καύσιμο ανά τόνο)</div><div style="display:flex;align-items:flex-end;gap:8px;margin:8px 0 2px">'
+     +B.map(b=>'<div style="flex:1;text-align:center;font-size:11px;color:var(--mut)"><div style="height:'+Math.max(6,Math.round(b.p/mx*56))+'px;border-radius:4px 4px 0 0;margin-bottom:4px;background:'+(b.k===M?'var(--ac)':'var(--bd)')+'"></div>'+["Ιαν","Φεβ","Μάρ","Απρ","Μάι","Ιούν","Ιούλ","Αύγ","Σεπ","Οκτ","Νοέ","Δεκ"][+b.k.slice(5)-1]+'<br>'+b.p.toLocaleString("el-GR",{minimumFractionDigits:2,maximumFractionDigits:2})+'</div>').join("")+'</div>';}
+  h+='<div class="mut" style="margin-top:8px;font-size:12px">Καύσιμα που αγοράστηκαν μέσα στον μήνα, διά τους τόνους των φορτώσεων του μήνα από τις καταστάσεις του Gmail.'+(open?' Ο μήνας δεν έχει κλείσει.':'')+'</div></div>';
+  }
+  return h;
 }
 // ---- Σημειώματα πληρωμής ΤΙΤΑΝ / ΙΝΤΕΡΜΠΕΤΟΝ (pay.dep@titan.gr, από το ίδιο Apps Script ως Pay_<id>.pdf) ----
 // Γραμμές: «5100283650 ΑΥΤΟΤΙΜΟΛΟΓΗΣΗ» (= Delivery_5100283650.pdf), «EKOIAB2469082026» (πετρέλαια ΕΚΟ 08/2026), «ΤΠΥ Μ01Τ0000667» (κρατήσεις). Αρνητικά με «-» στο τέλος.
