@@ -1,11 +1,11 @@
 {
   "android": {
-    "code": 6,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-6.apk",
-    "notes": "Οι κωδικοί αποθηκεύονται πλέον κρυπτογραφημένοι."
+    "code": 7,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-7.apk",
+    "notes": "Η εφαρμογή απλώνεται ως τις άκρες της οθόνης."
   },
   "ios": {
-    "build": 34,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-34.ipa"
+    "build": 35,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-35.ipa"
   }
 }
