@@ -142,22 +142,29 @@ function render(){
   const fu=CO[tab].fuel,wm=wmOf(cur),ek=S.eko[wm],open=wm>=today().slice(0,7);
   const src=!fu?"n":(ek!==undefined?"e":"x"),f=!fu?0:(ek!==undefined?ek:g.fuel),net=g.inc-(fu?g.tpy:0)-f,past=g.p<today();
   const im=wmOf(cur).slice(0,0)||imOf(cur),pend=g.inc===0,part=!pend&&im===today().slice(0,7)&&+today().slice(8)<=12;
-  let h='<div class="card"><div class="mut">'+(past?'Εισπράχθηκε':'Θα εισπράξεις')+' στις '+fd(g.p)+'</div>'+'<div class="bigrow">'+(pend?'<div class="big" style="font-size:24px;color:var(--mut)">Αναμένονται τιμολόγια ('+mlab(im)+')</div>':'<div class="big">'+eur(net)+'</div>')+EYE+'</div>'
+  const M=payMatch(),own=payOwn(M),pays=own.filter(([no])=>g.items.some(it=>M.R[it.id]&&M.R[it.id].no===no)),PI=payIssues(g,M,pays);
+  // «δεν βρέθηκε πληρωμή» μόνο για μήνες μέσα στο διάστημα που καλύπτουν τα σημειώματα (όχι για παλιότερους)
+  const late=!pays.length&&own.length&&g.p<=own[own.length-1][1].d&&Date.parse(g.p)>=Date.parse(own[0][1].d)-5*864e5;
+  let h='<div class="card"><div class="mut">'+(pays.length?'Πληρώθηκε στις '+[...new Set(g.items.filter(it=>M.R[it.id]).map(it=>M.R[it.id].d))].sort().map(fd).join(' και '):(past?'Εισπράχθηκε':'Θα εισπράξεις')+' στις '+fd(g.p))+'</div>'+'<div class="bigrow">'+(pend?'<div class="big" style="font-size:24px;color:var(--mut)">Αναμένονται τιμολόγια ('+mlab(im)+')</div>':'<div class="big">'+eur(net)+'</div>')+EYE+'</div>'
    +'<div class="ln mut"><span>Τιμολόγια δρομολογίων</span><span>+'+eur(g.inc)+'</span></div>'
    +(fu?'<div class="ln mut"><span>Κρατήσεις ΤΠΥ</span><span>−'+eur(g.tpy)+'</span></div>'
    +'<div class="ln mut"><span>Πετρέλαια</span><span>−'+eur(f)+'</span></div>':'');
+  if(pays.length&&(PI.miss.length||PI.wrong.length))h+='<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(220,60,50,.12);color:var(--bad);font-size:14px"><b>⚠ '+(PI.miss.length?'Λείπει πληρωμή':'Πληρώθηκε λάθος ποσό')+'</b><br>'
+    +[PI.miss.length?'Δεν είναι σε κανένα σημείωμα: '+PI.miss.map(it=>pno(it.x)+' ('+eur(it.x.g)+')').join(', ')+'.':'',...PI.wrong.map(it=>pno(it.x)+': πληρώθηκε '+eur(Math.abs(M.R[it.id].a))+' αντί '+eur(it.x.g)+'.')].filter(Boolean).join(' ')+'</div>';
+  else if(PI.later.length)h+='<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(230,150,20,.12);color:var(--wr);font-size:14px"><b>Πληρώθηκαν αργότερα</b><br>'+PI.later.map(it=>pno(it.x)+' στις '+fd(M.R[it.id].d)).join(', ')+' (αναμενόταν '+fd(g.p)+'). Το ποσό είναι σωστό.</div>';
+  else if(late)h+='<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(220,60,50,.12);color:var(--bad);font-size:14px"><b>⚠ Δεν βρέθηκε πληρωμή</b><br>Η πληρωμή της '+fd(g.p)+' δεν υπάρχει στα σημειώματα πληρωμής.</div>';
   if(pend)h+='<div class="wr">Τα τιμολόγια του μήνα δεν έχουν εκδοθεί ακόμα. Τα ποσά παραπάνω είναι μόνο οι κρατήσεις που υπάρχουν μέχρι τώρα.</div>';
   else if(part)h+='<div class="wr">Ο μήνας τιμολόγησης μόλις ξεκίνησε και μπορεί να λείπουν τιμολόγια. Το ποσό δεν είναι τελικό.</div>';
   if(src==="n")h+='<div class="mut" style="margin-top:8px">Τα πετρέλαια πληρώνονται με μετρητά, χωρίς κρατήσεις. Τα δικά σου τιμολόγια (ΤΠΥΜ) προστίθενται και πληρώνονται 3 μήνες μετά.</div>';
   else if(src==="x")h+='<div class="wr">⚠ Τα πετρέλαια είναι εκτίμηση από το myDATA ('+eur(g.fuel)+'). Δεν έχουν φορτωθεί συναλλαγές ΕΚΟ.</div>';
   else if(src==="e")h+='<div class="mut" style="margin-top:8px">Πετρέλαια: αυτόματα από την κάρτα ΕΚΟ ('+mlab(wm)+')'+(open?' · ο μήνας δεν έχει κλείσει, το ποσό δεν είναι τελικό':'')+'</div>';
-  h+='</div><div class="card"><b>Παραστατικά</b>';
+  h+='</div>'+(pays.length?payCard(g,net,f,M,pays):'')+'<div class="card"><b>Παραστατικά</b>';
   g.items.sort((a,b)=>a.x.d.localeCompare(b.x.d)).forEach(it=>{
     const dv=it.k==="inc"&&dlvOf(it.x),op=dv&&dlvOpen===it.id;
-    h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+fd(it.x.d)+' · '+(isOwn(it.x)?'Δικό σου τιμολόγιο':it.k==="inc"?'Δρομολόγια':'ΤΠΥ')+' '+(it.x.series?it.x.series+'-':'')+it.x.aa+(it.st==="p"?' · έκτακτο, δεν υπολογίζεται':'')+(dv?dlvLine({...it.x,id:it.id}):'')+'</span><span>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>';
+    h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+fd(it.x.d)+' · '+(isOwn(it.x)?'Δικό σου τιμολόγιο':it.k==="inc"?'Δρομολόγια':'ΤΠΥ')+' '+(it.x.series?it.x.series+'-':'')+it.x.aa+(it.st==="p"?' · έκτακτο, δεν υπολογίζεται':'')+(dv?dlvLine({...it.x,id:it.id}):'')+(own.length?payBadge(it,M,pays.length>0,late,g.p):'')+'</span><span>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>';
     if(op)h+=dlvBox(it.x);
   });
-  $("main").innerHTML=h+'</div>'+fuelCards(g)+cdCard();
+  $("main").innerHTML=h+'</div>'+unpaidCard(G,M,own)+fuelCards(g)+cdCard();
 }
 // μέρες μέχρι την επόμενη πληρωμή (ίδιες ημερομηνίες με pay())
 function cdCard(){
@@ -365,7 +372,7 @@ function impEko(t){
   }catch(e){return 0}
 }
 // ---- Καταστάσεις παραδόσεων (PDF από το Gmail μέσω του Apps Script, βλ. TitanPay/gmail-script) ----
-S.dlv=S.dlv||{};S.dlvSeen=S.dlvSeen||{};let dlvOpen=null,dlvAllOpen=false;
+S.dlv=S.dlv||{};S.dlvSeen=S.dlvSeen||{};S.pay=S.pay||{};let dlvOpen=null,dlvAllOpen=false;
 const PDFJS="https://manosvard.github.io/titanpay-ui/vendor/pdfjs-3.11.174/";
 let pdfjsP=null;
 function pdfjsLoad(){
@@ -414,7 +421,8 @@ async function dlvParse(pdfjs,bytes){
 // τι ζητάμε από το script: μόνο όσα δεν έχουμε ήδη
 function dlvQ(){
   const ds=Object.values(S.dlvSeen).filter(Boolean).sort();let after="";
-  if(ds.length&&!S.dlvMore){const t=new Date(ds[ds.length-1]-5*864e5);after=t.getFullYear()+"/"+String(t.getMonth()+1).padStart(2,"0")+"/"+String(t.getDate()).padStart(2,"0")}
+  if(S.gsv>=2&&!S.payAll){const t=new Date();t.setMonth(t.getMonth()-12);after=t.getFullYear()+"/"+String(t.getMonth()+1).padStart(2,"0")+"/01";S.payAllReq=1}
+  else if(ds.length&&!S.dlvMore){const t=new Date(ds[ds.length-1]-5*864e5);after=t.getFullYear()+"/"+String(t.getMonth()+1).padStart(2,"0")+"/"+String(t.getDate()).padStart(2,"0")}
   const skip=Object.keys(S.dlvSeen).filter(n=>!after||S.dlvSeen[n]>=Date.parse(after.replace(/\//g,"-"))).join(",");
   return (after?"&after="+encodeURIComponent(after):"")+(skip?"&skip="+encodeURIComponent(skip):"");
 }
@@ -422,16 +430,21 @@ async function impDlv(t){
   const r=JSON.parse(t);
   if(r.error==="key")return -1;
   S.dlvMore=!!r.more;
+  // script v2 φέρνει και σημειώματα πληρωμής: την πρώτη φορά ζητάμε όλο το διάστημα (150 μέρες), για να έρθουν και τα παλιά
+  if(S.payAllReq&&!r.more)S.payAll=true;S.payAllReq=0;
+  // script v3: στέλνει και το 2ο PDF όταν ΤΙΤΑΝ και ΙΝΤΕΡΜΠΕΤΟΝ είναι στο ίδιο email (η v2 το έχανε) → ξαναζητάμε μία φορά 12 μήνες
+  if((r.v||1)>=3&&(S.gsv||1)<3)S.payAll=false;S.gsv=r.v||1;
   const files=r.files||[];if(!files.length){save();return 0}
   const lib=await pdfjsLoad();let n=0;
   for(const f of files){
     try{
       const bin=atob(f.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+      if(/^Pay_/.test(f.name)){const q=await payParse(lib,u);if(q.no&&q.ln.length){S.pay[q.no]={afm:q.afm,d:q.d||new Date(f.date||Date.now()).toISOString().slice(0,10),tot:q.tot!=null?q.tot:Math.round(q.ln.reduce((a,l)=>a+l.a,0)*100)/100,ln:q.ln};n++}S.dlvSeen[f.name]=f.date||Date.now();continue}
       const p=await dlvParse(lib,u);
       const afm=/ΤΙΤΑΝ|TITAN/.test(p.co)?CO.T.afm:/ΙΝΤΕΡΜΠΕΤΟΝ|INTERBETON/.test(p.co)?CO.I.afm:"";
       if(afm&&p.tpy&&p.rows.length){
         const T={};for(const x of p.rows){const k=x.doc||x.d+x.to;const z=T[k]=T[k]||{d:x.d,doc:x.doc,from:x.from,to:x.to,dest:x.dest,kind:x.kind,q:x.q,f:0,v:0};z.f+=x.fare;z.v+=x.vat}
-        S.dlv[afm+"|"+p.tpy]={truck:p.truck,tot:p.tot,trips:Object.values(T).map(z=>({...z,f:Math.round(z.f*100)/100,v:Math.round(z.v*100)/100})).sort((a,b)=>a.d.localeCompare(b.d))};n++;
+        S.dlv[afm+"|"+p.tpy]={sap:(f.name.match(/^Delivery_(\d+)/i)||[])[1]||"",truck:p.truck,tot:p.tot,trips:Object.values(T).map(z=>({...z,f:Math.round(z.f*100)/100,v:Math.round(z.v*100)/100})).sort((a,b)=>a.d.localeCompare(b.d))};n++;
       }
       S.dlvSeen[f.name]=f.date||Date.now();
     }catch(e){}
@@ -501,6 +514,91 @@ function fuelCards(g){
   h+='<div class="mut" style="margin-top:8px;font-size:12px">Καύσιμα που αγοράστηκαν μέσα στον μήνα, διά τους τόνους των φορτώσεων του μήνα από τις καταστάσεις του Gmail.'+(open?' Ο μήνας δεν έχει κλείσει.':'')+'</div></div>';
   }
   return h;
+}
+// ---- Σημειώματα πληρωμής ΤΙΤΑΝ / ΙΝΤΕΡΜΠΕΤΟΝ (pay.dep@titan.gr, από το ίδιο Apps Script ως Pay_<id>.pdf) ----
+// Γραμμές: «5100283650 ΑΥΤΟΤΙΜΟΛΟΓΗΣΗ» (= Delivery_5100283650.pdf), «EKOIAB2469082026» (πετρέλαια ΕΚΟ 08/2026), «ΤΠΥ Μ01Τ0000667» (κρατήσεις). Αρνητικά με «-» στο τέλος.
+async function payParse(pdfjs,bytes){
+  const doc=await pdfjs.getDocument({data:bytes,verbosity:0,isEvalSupported:false}).promise;
+  const out={afm:"",no:"",d:"",tot:null,ln:[]},num=s=>parseFloat(s.replace(/\./g,"").replace(",","."));
+  for(let pn=1;pn<=doc.numPages;pn++){
+    const tc=await (await doc.getPage(pn)).getTextContent();
+    const it=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({x:i.transform[4],w:i.width||0,y:i.transform[5],s:i.str})).sort((a,b)=>b.y-a.y);
+    const R=[];for(const i of it){const r=R[R.length-1];if(r&&Math.abs(r.y-i.y)<=2.5)r.a.push(i);else R.push({y:i.y,a:[i]})}
+    for(const r of R){
+      r.a.sort((a,b)=>a.x-b.x);let t="",e=null,m;for(const i of r.a){t+=(e!==null&&i.x-e>1.5?" ":"")+i.s;e=i.x+i.w}t=t.replace(/\s+/g," ").trim();
+      if(!out.afm&&(m=t.match(/Α\.?Φ\.?Μ\.?\s*:\s*(\d{9})/)))out.afm=m[1];
+      if(!out.no&&(m=t.match(/Παραστατικό\s*:\s*(\d+)/)))out.no=m[1];
+      if(!out.d&&(m=t.match(/Ημερομηνία\s*:\s*(\d{2})\.(\d{2})\.(\d{4})/)))out.d=m[3]+"-"+m[2]+"-"+m[1];
+      if((m=t.match(/\*+\s*([\d.]+,\d{2})\s*\*/)))out.tot=num(m[1]);
+      if((m=t.match(/^(\d{2})\.(\d{2})\.(\d{4}) (.+?) ([\d.]+,\d{2}) ?(-?)$/)))out.ln.push({d:m[3]+"-"+m[2]+"-"+m[1],r:m[4],a:(m[6]?-1:1)*num(m[5])});
+    }
+  }
+  return out;
+}
+// ποια παραστατικά του myDATA βρέθηκαν σε σημείωμα πληρωμής: {id:{no,d}}. Πρώτα με τον αριθμό της κατάστασης, μετά με το ποσό.
+function payMatch(){
+  const R={},U={},sap={};
+  for(const [k,D] of Object.entries(S.dlv))if(D.sap)sap[D.sap]=k;
+  const P=Object.entries(S.pay).sort((a,b)=>a[1].d.localeCompare(b[1].d)),I=Object.entries(S.inv).sort((a,b)=>a[1].d.localeCompare(b[1].d));
+  const neg=(x,afm)=>x.iss===afm&&!(x.series===""||x.series==="0");
+  for(const [no,p] of P)p.ln.forEach((l,i)=>{const m=l.r.match(/^(\d{10})\b/);if(!m||!sap[m[1]])return;
+    const e=I.find(([id,x])=>!R[id]&&x.iss+"|"+x.aa===sap[m[1]]);if(e){R[e[0]]={no,d:p.d,a:l.a};U[no+"#"+i]=1}});
+  // η ημερομηνία κάθε γραμμής είναι η ημερομηνία του παραστατικού: τη ζητάμε ίδια (±λίγες μέρες), γιατί τα ίδια ποσά
+  // (π.χ. ΤΠΥ 64,62 ασφάλιστρα, ΤΠΥΜ 173,60) και οι αριθμοί ΤΠΥΜ (ξεκινούν από 1 κάθε χρόνο) επαναλαμβάνονται
+  const dd=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
+  // ΤΠΥ με τον κωδικό τους («ΤΠΥ Θ04Ε0007263» = σειρά Θ04Ε, αα 7263· «ΤΠΥΜ-5» = δικό σου τιμολόγιο ΤΠΥΜ 5), ακόμα κι αν το ποσό διαφέρει
+  for(const [no,p] of P)p.ln.forEach((l,i)=>{if(U[no+"#"+i])return;const m=l.r.match(/^ΤΠΥ (\S+?)(\d{7})\b/)||l.r.match(/^(ΤΠΥΜ)-(\d+)\b/);if(!m)return;
+    const e=I.find(([id,x])=>!R[id]&&(x.iss===p.afm||x.cp===p.afm)&&x.series===m[1]&&+x.aa===+m[2]&&dd(x.d,l.d)<=10);if(e){R[e[0]]={no,d:p.d,a:l.a};U[no+"#"+i]=1}});
+  // τα υπόλοιπα με ποσό, πρόσημο και ημερομηνία (όχι ΕΚΟ, όχι ΤΠΥ)
+  for(const [no,p] of P)p.ln.forEach((l,i)=>{if(U[no+"#"+i]||/^(EKO|ΤΠΥ)/i.test(l.r))return;
+    const e=I.find(([id,x])=>!R[id]&&(x.iss===p.afm||x.cp===p.afm)&&dd(x.d,l.d)<=3&&(l.a<0)===neg(x,p.afm)&&Math.abs(Math.abs(l.a)-x.g)<0.02);
+    if(e){R[e[0]]={no,d:p.d,a:l.a};U[no+"#"+i]=1}});
+  return {R,U};
+}
+// σημειώματα της εταιρείας του tab που αφορούν αυτά τα δεδομένα (τουλάχιστον ένα παραστατικό ταιριάζει)
+function payOwn(M){const a=CO[tab].afm,N={};for(const v of Object.values(M.R))N[v.no]=1;return Object.entries(S.pay).filter(([no,p])=>p.afm===a&&N[no]).sort((a,b)=>a[1].d.localeCompare(b[1].d))}
+const pno=x=>(x.series&&x.series!=="0"?x.series+'-':'')+String(x.aa).replace(/^0+(?=\d)/,"");
+function payOther(pays,M){const o=[];for(const [no,p] of pays)p.ln.forEach((l,i)=>{if(!/^EKO/i.test(l.r)&&!M.U[no+"#"+i])o.push(l)});return o}
+function payEko(pays){let e=0;for(const [,p] of pays)for(const l of p.ln)if(/^EKO/i.test(l.r))e-=l.a;return Math.round(e*100)/100}
+const BOK='<br><span style="color:var(--ac);font-size:12px;font-weight:600">✓ πληρώθηκε</span>',BNO='<br><span style="color:var(--bad);font-size:12px;font-weight:600">✗ λείπει</span>';
+function payBadge(it,M,inPay,late,gp){const r=M.R[it.id];if(r){if(Math.abs(Math.abs(r.a)-it.x.g)>=0.05)return '<br><span style="color:var(--bad);font-size:12px;font-weight:600">⚠ πληρώθηκε '+eur(Math.abs(r.a))+'</span> <span class="mut">'+fd(r.d).slice(0,5)+'</span>';
+  return BOK+' <span class="mut">'+fd(r.d).slice(0,5)+(it.k==='inc'&&Date.parse(r.d)>Date.parse(gp)+7*864e5?' (αργότερα από '+fd(gp).slice(0,5)+')':'')+'</span>'}if(it.st==="p")return"";if(inPay)return BNO+' <span class="mut">δεν είναι στο σημείωμα</span>';if(late)return BNO+' <span class="mut">δεν βρέθηκε πληρωμή</span>';return""}
+// κάρτα «Έλεγχος πληρωμής» για τον μήνα
+// προβλήματα του μήνα: παραστατικά χωρίς πληρωμή, με άλλο ποσό, ή πληρωμένα αργότερα από την αναμενόμενη μέρα
+function payIssues(g,M,pays){const L=g.items.filter(it=>it.st!=="p");
+  return {miss:pays.length?L.filter(it=>!M.R[it.id]):[],wrong:L.filter(it=>M.R[it.id]&&Math.abs(Math.abs(M.R[it.id].a)-it.x.g)>=0.05),later:L.filter(it=>it.k==='inc'&&M.R[it.id]&&Date.parse(M.R[it.id].d)>Date.parse(g.p)+7*864e5)}}
+// κάρτα «Έλεγχος πληρωμής»: ανά σημείωμα, τι πληρώθηκε για τα παραστατικά αυτού του μήνα και τι για άλλα
+function payCard(g,net,f,M,pays){
+  const fu=CO[tab].fuel,nm=CO[tab].afm===CO.T.afm?"ΤΙΤΑΝ":"ΙΝΤΕΡΜΠΕΤΟΝ",PI=payIssues(g,M,pays),mine={};for(const it of g.items)if(M.R[it.id])mine[it.id]=1;
+  const lineOf={};for(const [id,r] of Object.entries(M.R))lineOf[r.no+"|"+id]=1;
+  const sgn=a=>(a<0?'−':'+')+eur(Math.abs(a));
+  let h='<div class="card"><b>Έλεγχος πληρωμής</b><div class="mut" style="margin:2px 0 4px">Από τα σημειώματα πληρωμής της '+nm+', γραμμή γραμμή</div>';
+  for(const [no,p] of pays){
+    const ids=Object.entries(M.R).filter(([,r])=>r.no===no).map(([id])=>id),own=ids.filter(id=>mine[id]),oth=ids.filter(id=>!mine[id]);
+    const sm=a=>a.reduce((s,id)=>s+M.R[id].a,0),E={};for(const l of p.ln){const m=l.r.match(/^EKO\S*?(\d{2})(\d{4})\b/i);if(m){const k=m[2]+"-"+m[1];E[k]=(E[k]||0)+l.a}}
+    h+='<div class="ln" style="border-top:1px solid var(--bd);margin-top:6px;padding-top:8px"><b>Σημείωμα '+fd(p.d)+'</b><b>'+eur(p.tot)+'</b></div>'
+     +'<div class="ln mut"><span>Παραστατικά αυτού του μήνα ('+own.length+')</span><span>'+sgn(sm(own))+'</span></div>';
+    if(oth.length)h+='<div class="ln mut"><span>Παραστατικά άλλων μηνών ('+oth.length+')</span><span>'+sgn(sm(oth))+'</span></div>';
+    for(const [k,a] of Object.entries(E).sort())h+='<div class="ln mut"><span>Πετρέλαια ΕΚΟ '+mlab(k)+'</span><span>'+sgn(a)+'</span></div>';
+    for(const l of payOther([[no,p]],M))h+='<div class="ln mut"><span>Άλλη κράτηση: «'+esc(l.r)+'» '+fd(l.d)+'</span><span>'+sgn(l.a)+'</span></div>';
+  }
+  const n=g.items.filter(it=>it.st!=="p").length,ok=n-PI.miss.length-PI.wrong.length;
+  if(!n);else if(!PI.miss.length&&!PI.wrong.length)h+='<div style="margin-top:8px;color:var(--ac);font-size:14px;font-weight:600">✓ '+(n===1?'Το παραστατικό του μήνα πληρώθηκε':'Και τα '+n+' παραστατικά του μήνα πληρώθηκαν')+' με το σωστό ποσό</div>';
+  else h+='<div style="margin-top:8px;color:var(--bad);font-size:14px;font-weight:600">✗ Σωστά πληρωμένα '+ok+' από '+n+(PI.miss.length?' · λείπει: '+PI.miss.map(it=>pno(it.x)).join(', '):'')+(PI.wrong.length?' · άλλο ποσό: '+PI.wrong.map(it=>pno(it.x)).join(', '):'')+'</div>';
+  if(fu){const pe=payEko(pays);if(pe&&Math.abs(pe-f)>=0.05)h+='<div class="mut" style="margin-top:6px">Πετρέλαια: η εφαρμογή υπολόγιζε '+eur(f)+', στα σημειώματα κρατήθηκαν '+eur(pe)+'.</div>'}
+  return h+'</div>';
+}
+// κάρτα «Ανεξόφλητα»: τιμολόγια δρομολογίων που δεν βρέθηκαν σε σημείωμα, από το πρώτο σημείωμα και μετά
+function unpaidCard(G,M,own){
+  if(!own.length)return"";
+  const from=own[0][1].d,last=own[own.length-1][1].d,A=[];let sum=0;
+  for(const pm of Object.keys(G).sort()){const g=G[pm];if(g.p<from)continue;
+    const L=g.items.filter(it=>it.k==="inc"&&it.st!=="p"&&!M.R[it.id]);if(!L.length)continue;
+    const s=L.reduce((a,it)=>a+it.x.g,0);sum+=s;A.push({pm,p:g.p,n:L.length,s,late:g.p<=last||g.p<today()})}
+  let h='<div class="card"><b>Ανεξόφλητα</b><div class="mut" style="margin:2px 0 8px">Τιμολόγια δρομολογίων που δεν έχουν πληρωθεί ακόμα (ποσά τιμολογίων, πριν από τις κρατήσεις)</div>';
+  if(!A.length)return h+'<div style="color:var(--ac);font-size:14px;font-weight:600">✓ Όλα τα τιμολόγια έχουν πληρωθεί</div></div>';
+  for(const a of A)h+='<div class="ln i" onclick="cur=\''+a.pm+'\';render();scrollTo(0,0)"><span>'+(a.late?'<span style="color:var(--bad)">Καθυστερεί · ήταν '+fd(a.p).slice(0,5)+'</span>':mlab(a.pm))+' · '+a.n+' '+(a.n===1?'τιμολόγιο':'τιμολόγια')+'<br><span class="mut">'+(a.late?mlab(a.pm):'πληρωμή '+fd(a.p).slice(0,5))+'</span></span><span'+(a.late?' style="color:var(--bad)"':'')+'>'+eur(a.s)+'</span></div>';
+  return h+'<div class="ln i"><b>Σου χρωστάνε</b><b>'+eur(sum)+'</b></div><div class="mut" style="margin-top:6px">Τελευταίο σημείωμα: '+fd(last)+' · '+eur(own[own.length-1][1].tot)+'</div></div>';
 }
 $("prev").onclick=()=>{const ms=months(build()),i=ms.indexOf(cur);if(i>0){cur=ms[i-1];render()}};
 $("next").onclick=()=>{const ms=months(build()),i=ms.indexOf(cur);if(i<ms.length-1){cur=ms[i+1];render()}};
