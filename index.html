@@ -463,7 +463,7 @@ function dlvBox(x){
   if(D.trips.length>6)h+='<button class="sec" style="margin-top:8px;padding:10px;font-size:14px" onclick="event.stopPropagation();dlvAll()">'+(dlvAllOpen?'Λιγότερες':'Όλες οι '+D.trips.length+' φορτώσεις ›')+'</button>';
   return h+'</div>';
 }
-// ---- Κόστος καυσίμου: ανά τόνο ανά μήνα (Α) και ανά διαδρομή (Β, εκτίμηση χωρίς χιλιόμετρα) ----
+// ---- Κόστος καυσίμου ανά τόνο ανά μήνα (μόνο TITAN). Ανά διαδρομή: όταν έρθουν χιλιόμετρα από τη RIO ----
 // ανεφοδιασμοί μόνο για το TITAN: από την κάρτα ΕΚΟ (αλλιώς myDATA). Ποσά χωρίς ΦΠΑ. Στο InterPay όχι (απόφαση Manos 8/12: το myDATA του πατέρα δεν ξεχωρίζει φορτηγό από ΙΧ).
 function fuelEv(){
   if(tab==="T"){
@@ -473,17 +473,7 @@ function fuelEv(){
   return [];
 }
 function fuelTrips(){const a=CO[tab].afm,T=[];for(const [k,D] of Object.entries(S.dlv))if(k.split("|")[0]===a)for(const z of D.trips)T.push(z);return T.sort((x,y)=>x.d.localeCompare(y.d))}
-// κάθε γέμισμα πληρώνει τις φορτώσεις από το προηγούμενο γέμισμα ως αυτό, μοιρασμένο ανάλογα με το κόμιστρο ανά τόνο (μεγαλώνει με την απόσταση)
-function fuelAlloc(T,F){
-  const by={};for(const e of F)by[e.d]=(by[e.d]||0)+e.v;
-  const ds=Object.keys(by).sort(),A=new Map(),W={};let wi=0;
-  for(const z of T){while(wi<ds.length&&ds[wi]<z.d)wi++;if(wi===0||wi>=ds.length)continue;(W[wi]=W[wi]||[]).push(z)}
-  const avg=T.length?T.reduce((a,z)=>a+(z.q>0?z.f/z.q:0),0)/T.length:1;
-  for(const [k,L] of Object.entries(W)){const w=L.map(z=>z.q>0?z.f/z.q:avg),sw=w.reduce((a,b)=>a+b,0)||1;L.forEach((z,i)=>A.set(z,by[ds[k]]*w[i]/sw))}
-  return A;
-}
 const mAdd=(k,n)=>{let [y,m]=k.split("-").map(Number);m+=n;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return y+"-"+String(m).padStart(2,"0")};
-const e2=n=>n.toLocaleString("el-GR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
 function fuelCards(g){
   const F=fuelEv(),T=fuelTrips();if(!F.length||!T.length)return"";
   // μήνας φορτώσεων: αυτός των φορτώσεων που πληρώνονται τον επιλεγμένο μήνα
@@ -510,19 +500,6 @@ function fuelCards(g){
      +B.map(b=>'<div style="flex:1;text-align:center;font-size:11px;color:var(--mut)"><div style="height:'+Math.max(6,Math.round(b.p/mx*56))+'px;border-radius:4px 4px 0 0;margin-bottom:4px;background:'+(b.k===M?'var(--ac)':'var(--bd)')+'"></div>'+["Ιαν","Φεβ","Μάρ","Απρ","Μάι","Ιούν","Ιούλ","Αύγ","Σεπ","Οκτ","Νοέ","Δεκ"][+b.k.slice(5)-1]+'<br>'+b.p.toLocaleString("el-GR",{minimumFractionDigits:2,maximumFractionDigits:2})+'</div>').join("")+'</div>';}
   h+='<div class="mut" style="margin-top:8px;font-size:12px">Καύσιμα που αγοράστηκαν μέσα στον μήνα, διά τους τόνους των φορτώσεων του μήνα από τις καταστάσεις του Gmail.'+(open?' Ο μήνας δεν έχει κλείσει.':'')+'</div></div>';
   }
-  // Β: ανά διαδρομή (προορισμό)
-  const A=fuelAlloc(T,F),R={};let nA=0,nX=0,tf=0,tv=0;
-  for(const z of T){if(z.d.slice(0,7)!==M)continue;if(!A.has(z)){nX++;continue}nA++;const k=plc(z.dest)||"—",r=R[k]=R[k]||{n:0,q:0,f:0,v:0,c:{}};r.n++;r.q+=z.q;r.f+=z.f;r.v+=A.get(z);r.c[plc(z.to)]=1;tf+=z.f;tv+=A.get(z)}
-  const L=Object.entries(R).filter(([k,r])=>r.f>0).map(([k,r])=>({k,...r,keep:1-r.v/r.f})).sort((a,b)=>b.keep-a.keep);
-  if(L.length){
-    const avg=1-tv/tf,col=x=>x>=avg-0.02?'var(--ac)':x>=avg-0.1?'var(--wr)':'var(--bad)';
-    h+='<div class="card"><b>🛣️ Διαδρομές · '+mlab(M)+'</b><div class="mut" style="margin:4px 0 6px">Τι μένει από το κόμιστρο αφού βγει το καύσιμο (μέσος όρος μήνα '+Math.round(avg*100)+'%)</div>';
-    for(const r of L){const p=Math.round(r.keep*100),cs=Object.keys(r.c),few=r.n<3,cl=few?'var(--mut)':col(r.keep);
-      h+='<div class="ln" style="border-top:1px solid var(--bd)"><span style="min-width:0">'+r.k+'<br><span class="mut">'+(cs.length===1?cs[0]+' · ':'')+r.n+' φορτ. · '+t1(r.q)+' τ · κόμ. '+e2(r.f/r.q).replace(" €"," €/τ")+'</span></span><span style="text-align:right;white-space:nowrap"><b style="color:'+cl+'">'+p+'%'+(few?'*':'')+'</b><br><span class="mut">καύσ. '+e2(r.v/r.q).replace(" €"," €/τ")+'</span></span></div>'
-       +'<div style="height:6px;border-radius:3px;background:var(--bd);margin:2px 0 6px;overflow:hidden"><div style="height:100%;width:'+Math.max(0,Math.min(100,p))+'%;background:'+cl+'"></div></div>'}
-    h+='<div class="wr">⚠ Εκτίμηση ώσπου να έρθουν τα χιλιόμετρα από τη RIO. Κάθε γέμισμα μοιράζεται στις φορτώσεις από το προηγούμενο γέμισμα ως αυτό, ανάλογα με το κόμιστρο ανά τόνο (μεγαλώνει με την απόσταση). Αν το φορτηγό κάνει και άλλες δουλειές, το καύσιμό τους φορτώνεται εδώ.</div>'+(L.some(r=>r.n<3)?'<div class="mut" style="margin-top:6px;font-size:12px">* Λιγότερες από 3 φορτώσεις: το νούμερο αλλάζει πολύ από μία μόνο διαδρομή, μην βγάζεις συμπέρασμα.</div>':'')
-     +(nX?'<div class="mut" style="margin-top:6px;font-size:12px">'+nX+(nX===1?' φόρτωση δεν μπήκε':' φορτώσεις δεν μπήκαν')+' γιατί δεν υπάρχει ακόμα ανεφοδιασμός πριν ή μετά.</div>':'')+'</div>';
-  }else if(nX)h+='<div class="card"><b>🛣️ Διαδρομές · '+mlab(M)+'</b><div class="mut" style="margin-top:6px">Δεν βγαίνει ακόμα: για '+(nX===1?'τη φόρτωση':'τις '+nX+' φορτώσεις')+' του μήνα δεν υπάρχει ανεφοδιασμός πριν και μετά.</div></div>';
   return h;
 }
 $("prev").onclick=()=>{const ms=months(build()),i=ms.indexOf(cur);if(i>0){cur=ms[i-1];render()}};
