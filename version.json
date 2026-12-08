@@ -5,7 +5,7 @@
     "notes": "Δοκιμαστική ενημέρωση (έκδοση 4)."
   },
   "ios": {
-    "build": 30,
+    "build": 33,
     "url": "https://manosvard.github.io/titanpay-ui/downloads/TitanPay.ipa"
   }
 }
