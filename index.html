@@ -142,7 +142,8 @@ function render(){
   const src=!fu?"n":(ek!==undefined?"e":"x"),f=!fu?0:(ek!==undefined?ek:g.fuel),net=g.inc-(fu?g.tpy:0)-f,past=g.p<today();
   const im=wmOf(cur).slice(0,0)||imOf(cur),pend=g.inc===0,part=!pend&&im===today().slice(0,7)&&+today().slice(8)<=12;
   const M=payMatch(),own=payOwn(M),pays=own.filter(([no])=>g.items.some(it=>M.R[it.id]&&M.R[it.id].no===no)),ptot=pays.reduce((a,[,p])=>a+p.tot,0),pdf=Math.round((ptot-net)*100)/100;
-  const late=!pays.length&&own.length&&g.p<=own[own.length-1][1].d;
+  // «δεν βρέθηκε πληρωμή» μόνο για μήνες μέσα στο διάστημα που καλύπτουν τα σημειώματα (όχι για παλιότερους)
+  const late=!pays.length&&own.length&&g.p<=own[own.length-1][1].d&&Date.parse(g.p)>=Date.parse(own[0][1].d)-5*864e5;
   let h='<div class="card"><div class="mut">'+(pays.length?'Πληρώθηκε στις '+fd(pays[pays.length-1][1].d):(past?'Εισπράχθηκε':'Θα εισπράξεις')+' στις '+fd(g.p))+'</div>'+'<div class="bigrow">'+(pays.length?'<div class="big">'+eur(ptot)+'</div>':pend?'<div class="big" style="font-size:24px;color:var(--mut)">Αναμένονται τιμολόγια ('+mlab(im)+')</div>':'<div class="big">'+eur(net)+'</div>')+EYE+'</div>'
    +'<div class="ln mut"><span>Τιμολόγια δρομολογίων</span><span>+'+eur(g.inc)+'</span></div>'
    +(fu?'<div class="ln mut"><span>Κρατήσεις ΤΠΥ</span><span>−'+eur(g.tpy)+'</span></div>'
@@ -500,6 +501,9 @@ function payMatch(){
   const neg=(x,afm)=>x.iss===afm&&!(x.series===""||x.series==="0");
   for(const [no,p] of P)p.ln.forEach((l,i)=>{const m=l.r.match(/^(\d{10})\b/);if(!m||!sap[m[1]])return;
     const e=I.find(([id,x])=>!R[id]&&x.iss+"|"+x.aa===sap[m[1]]);if(e){R[e[0]]={no,d:p.d};U[no+"#"+i]=1}});
+  // ΤΠΥ με τον κωδικό τους («ΤΠΥ Θ04Ε0007263» = σειρά Θ04Ε, αα 7263· «ΤΠΥΜ-5» = δικό σου τιμολόγιο ΤΠΥΜ 5), ακόμα κι αν το ποσό διαφέρει
+  for(const [no,p] of P)p.ln.forEach((l,i)=>{if(U[no+"#"+i])return;const m=l.r.match(/^ΤΠΥ (\S+?)(\d{7})\b/)||l.r.match(/^(ΤΠΥΜ)-(\d+)\b/);if(!m)return;
+    const e=I.find(([id,x])=>!R[id]&&(x.iss===p.afm||x.cp===p.afm)&&x.series===m[1]&&+x.aa===+m[2]);if(e){R[e[0]]={no,d:p.d};U[no+"#"+i]=1}});
   for(const [no,p] of P)p.ln.forEach((l,i)=>{if(U[no+"#"+i]||/^EKO/i.test(l.r))return;
     const e=I.find(([id,x])=>!R[id]&&(x.iss===p.afm||x.cp===p.afm)&&x.d<=p.d&&(l.a<0)===neg(x,p.afm)&&Math.abs(Math.abs(l.a)-x.g)<0.02);
     if(e){R[e[0]]={no,d:p.d};U[no+"#"+i]=1}});
