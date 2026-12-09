@@ -1,8 +1,8 @@
 {
   "android": {
-    "code": 10,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-10.apk",
-    "notes": "Ειδοποιήσεις με κλειστή εφαρμογή: κατάσταση παραδόσεων που λείπει, πληρωμή, τράπεζα."
+    "code": 11,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-11.apk",
+    "notes": "Σύνδεση με Google: το Gmail χωρίς script (Ρυθμίσεις → Gmail · Φορτώσεις)."
   },
   "ios": {
     "build": 37,
