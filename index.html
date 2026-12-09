@@ -443,6 +443,18 @@ async function invParse(pdfjs,bytes){
   for(const m of all.matchAll(/Α\.Φ\.Μ\.?\s*:\s*(\d{9})/g))if(m[1]===CO.T.afm||m[1]===CO.I.afm){out.afm=m[1];break}
   return out;
 }
+// Οι αριθμοί ΤΠΥ και SAP ξεκινούν από το 1 κάθε χρόνο (π.χ. ΤΙΤΑΝ ΤΠΥ 7960 στις 12/2025, 587 στις 1/2026): ο ίδιος αριθμός
+// ξανάρχεται του χρόνου. Γι' αυτό κάθε κατάσταση/τιμολόγιο έχει ημερομηνία αναφοράς και ταιριάζει μόνο με ό,τι είναι κοντά
+// (έως 120 μέρες). Ο πρώτος με τον αριθμό μένει στο κλειδί «afm|ΤΠΥ», οι επόμενοι χρόνοι στο «afm|ΤΠΥ|ημερομηνία».
+const YWIN=120,idDay=id=>/^[0-9a-f]{12,}$/i.test(id)?Number(BigInt("0x"+id)>>20n):0;
+// ημερομηνία αναφοράς κατάστασης: του email (D.e ή από το id του email στα κομμάτια), αλλιώς η τελευταία φόρτωση
+function dlvRef(D){if(D.e)return D.e;for(const id of Object.keys(D.parts||{})){const t=idDay(id);if(t)return new Date(t).toISOString().slice(0,10)}
+  const z=D.trips&&D.trips[D.trips.length-1];return z?z.d:""}
+// το πιο κοντινό στοιχείο του O με αριθμό «afm|ΤΠΥ» σε ημερομηνία d (ref: ημερομηνία αναφοράς του στοιχείου)
+function nearKey(O,base,d,ref){let b=null,bd=1e9;for(const k of [base,...Object.keys(O).filter(k=>k.startsWith(base+"|"))]){const v=O[k];if(!v)continue;
+  const r=ref(v);const n=r&&d?Math.abs(Date.parse(r)-Date.parse(d))/864e5:0;if(n<=YWIN&&n<bd){b=k;bd=n}}return b}
+// κλειδί για νέο στοιχείο: το κοντινό αν υπάρχει, αλλιώς «afm|ΤΠΥ» αν είναι ελεύθερο, αλλιώς «afm|ΤΠΥ|d»
+function newKey(O,base,d,ref){return nearKey(O,base,d,ref)||(O[base]?base+"|"+d:base)}
 const dlvSig=tr=>tr.length+"|"+Math.round(tr.reduce((a,z)=>a+z.f,0)*100)+"|"+Math.round(tr.reduce((a,z)=>a+z.v,0)*100);
 // τι ζητάμε από το script: μόνο όσα δεν έχουμε ήδη
 const ymd=t=>t.getFullYear()+"/"+String(t.getMonth()+1).padStart(2,"0")+"/"+String(t.getDate()).padStart(2,"0");
@@ -487,18 +499,18 @@ async function impDlv(t){
     try{
       const bin=atob(f.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
       if(/^Pay_/.test(f.name)){const q=await payParse(lib,u);if(q.no&&q.ln.length){S.pay[q.no]={afm:q.afm,d:q.d||new Date(f.date||Date.now()).toISOString().slice(0,10),tot:q.tot!=null?q.tot:Math.round(q.ln.reduce((a,l)=>a+l.a,0)*100)/100,ln:q.ln};n++}S.dlvSeen[f.name]=f.date||Date.now();continue}
-      if(/^Inv_/.test(f.name)){const q=await invParse(lib,u);if(q.afm&&q.tpy){S.tinv[q.afm+"|"+q.tpy]={sap:q.sap,d:q.d,g:q.g,ds:q.ds};n++}S.dlvSeen[f.name]=f.date||Date.now();continue}
+      if(/^Inv_/.test(f.name)){const q=await invParse(lib,u);if(q.afm&&q.tpy){const fd0=q.d||new Date(f.date||Date.now()).toISOString().slice(0,10);S.tinv[newKey(S.tinv,q.afm+"|"+q.tpy,fd0,t=>t.d)]={sap:q.sap,d:q.d,g:q.g,ds:q.ds};n++}S.dlvSeen[f.name]=f.date||Date.now();continue}
       const p=await dlvParse(lib,u);
       const afm=/ΤΙΤΑΝ|TITAN/.test(p.co)?CO.T.afm:/ΙΝΤΕΡΜΠΕΤΟΝ|INTERBETON/.test(p.co)?CO.I.afm:"";
       if(afm&&p.tpy&&p.rows.length){
         const T={};for(const x of p.rows){const k=x.doc||x.d+x.to;const z=T[k]=T[k]||{d:x.d,doc:x.doc,from:x.from,to:x.to,dest:x.dest,kind:x.kind,q:x.q,f:0,v:0};z.f+=x.fare;z.v+=x.vat}
         const tr=Object.values(T).map(z=>({...z,f:Math.round(z.f*100)/100,v:Math.round(z.v*100)/100}));
-        const nm=f.name.match(/^Delivery_(\d+)(?:_([0-9a-f]+))?\.pdf$/i)||[],key=afm+"|"+p.tpy;
+        const nm=f.name.match(/^Delivery_(\d+)(?:_([0-9a-f]+))?\.pdf$/i)||[],e=new Date(f.date||(nm[2]&&idDay(nm[2]))||Date.now()).toISOString().slice(0,10),key=newKey(S.dlv,afm+"|"+p.tpy,e,dlvRef);
         let D=S.dlv[key];
         // η ίδια κατάσταση μπορεί να έρθει σε 2 email: σε κομμάτια (5100137854: 1.644,63 + 407,06) ή ξανά ολόκληρη (ΤΠΥ 4123, 7176, 10175, 10782).
         // Κάθε κομμάτι έχει «υπογραφή» (φορτώσεις|κόμιστρα|ΦΠΑ): ίδια υπογραφή = ξανασταλμένο, δεν προστίθεται δεύτερη φορά.
         if(D&&!D.parts)D.parts={v5:dlvSig(D.trips)};
-        if(!D)D=S.dlv[key]={sap:nm[1]||"",truck:p.truck,tot:p.tot,parts:{},trips:[]};
+        if(!D)D=S.dlv[key]={sap:nm[1]||"",e,truck:p.truck,tot:p.tot,parts:{},trips:[]};
         const sg=dlvSig(tr);
         if(!Object.values(D.parts).includes(sg)){
           D.parts[nm[2]||"v5"]=sg;const M={};for(const z of D.trips)M[z.doc||z.d+z.to]={...z};
@@ -512,12 +524,12 @@ async function impDlv(t){
   }
   save();render();return n;
 }
-function dlvOf(x){return x&&S.dlv[x.iss+"|"+x.aa]||null}
+function dlvOf(x){if(!x)return null;const k=nearKey(S.dlv,x.iss+"|"+x.aa,x.d,dlvRef);return k?S.dlv[k]:null}
 // ---- Κατάσταση παραδόσεων ανά τιμολόγιο δρομολογίων (επιλογή Manos 9/12: ένδειξη στη λίστα + πορτοκαλί πλαίσιο στον μήνα) ----
 // Ρήτρες/αποζημιώσεις δεν έχουν φορτώσεις: τις ξεχωρίζουμε από την περιγραφή του τιμολογίου στο email «Invoices to vendors».
 // Στις μεγάλες καταστάσεις της ΤΙΤΑΝ το σύνολο των γραμμών διαφέρει από το τιμολόγιο έως 0,08 € (στρογγυλοποίηση ανά γραμμή) → ανοχή 0,15 €.
 const DTOL=0.15,CLAUSE=/ΡΗΤΡΑ|ΑΠΟΖΗΜ|ΔΙΑΦΟΡΑΣ ΚΑΥΣΙΜ/,upA=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
-function tinvOf(x){return x&&S.tinv[x.iss+"|"+x.aa]||null}
+function tinvOf(x){if(!x)return null;const k=nearKey(S.tinv,x.iss+"|"+x.aa,x.d,t=>t.d);return k?S.tinv[k]:null}
 const dlvTot=D=>Math.round(D.trips.reduce((a,z)=>a+z.f+z.v,0)*100)/100;
 const dlvParts=D=>D.parts?Object.keys(D.parts).length:1;
 // ok / diff (άλλο ποσό) / none (ρήτρα, αποζημίωση: δεν έχει κατάσταση) / miss (λείπει) / wait (έως 3 μέρες) / unk (ούτε κατάσταση ούτε email τιμολογίου) / null
@@ -637,11 +649,11 @@ async function payParse(pdfjs,bytes){
 // ποια παραστατικά του myDATA βρέθηκαν σε σημείωμα πληρωμής: {id:{no,d}}. Πρώτα με τον αριθμό της κατάστασης, μετά με το ποσό.
 function payMatch(){
   const R={},U={},sap={};
-  for(const [k,D] of Object.entries(S.dlv))if(D.sap)sap[D.sap]=k;
+  for(const [k,D] of Object.entries(S.dlv))if(D.sap)(sap[D.sap]=sap[D.sap]||[]).push(k); // και οι αριθμοί SAP ξαναρχίζουν κάθε χρόνο
   const P=Object.entries(S.pay).sort((a,b)=>a[1].d.localeCompare(b[1].d)),I=Object.entries(S.inv).sort((a,b)=>a[1].d.localeCompare(b[1].d));
   const neg=(x,afm)=>x.iss===afm&&!(x.series===""||x.series==="0");
   for(const [no,p] of P)p.ln.forEach((l,i)=>{const m=l.r.match(/^(\d{10})\b/);if(!m||!sap[m[1]])return;
-    const e=I.find(([id,x])=>!R[id]&&x.iss+"|"+x.aa===sap[m[1]]);if(e){R[e[0]]={no,d:p.d,a:l.a};U[no+"#"+i]=1}});
+    const e=I.find(([id,x])=>{if(R[id]||Math.abs(Date.parse(x.d)-Date.parse(l.d))/864e5>YWIN)return false;const bs=x.iss+"|"+x.aa;return sap[m[1]].some(k=>(k===bs||k.startsWith(bs+"|"))&&S.dlv[k]===dlvOf(x))});if(e){R[e[0]]={no,d:p.d,a:l.a};U[no+"#"+i]=1}});
   // η ημερομηνία κάθε γραμμής είναι η ημερομηνία του παραστατικού: τη ζητάμε ίδια (±λίγες μέρες), γιατί τα ίδια ποσά
   // (π.χ. ΤΠΥ 64,62 ασφάλιστρα, ΤΠΥΜ 173,60) και οι αριθμοί ΤΠΥΜ (ξεκινούν από 1 κάθε χρόνο) επαναλαμβάνονται
   const dd=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
