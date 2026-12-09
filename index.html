@@ -821,7 +821,94 @@ function alerts(){
   return Object.values(out);
 }
 // Android: το evaluateJavascript δεν περιμένει Promise· η εφαρμογή ξεκινά job(id, impDlv(…)) και ρωτά JOBS[id] ώσπου να μην είναι null
-const JOBS={};function job(id,p){JOBS[id]=null;Promise.resolve(p).then(v=>{JOBS[id]=JSON.stringify(v===undefined?null:v)},()=>{JOBS[id]="null"});return 1}
+const JOBS={};// ---- Gmail απευθείας («Σύνδεση με Google», 9/12/2026): ίδια δουλειά με το Apps Script v6 (gmail-script/Code.gs), μέσα στη σελίδα ----
+// Η εφαρμογή δίνει μόνο ένα access token (gmail.readonly). Επιστρέφει το ίδιο JSON με το script, άρα το impDlv() μένει ίδιο.
+const GQ={D:'from:titan.gr subject:"Deliveries to vendors" has:attachment filename:pdf',
+  P:'from:titan.gr subject:(Αναγγελίας Πληρωμής) has:attachment filename:pdf',
+  I:'from:titan.gr subject:"Invoices to vendors" has:attachment filename:pdf',
+  B:'from:IBankV2Email@piraeusbank.gr "Μεταβολή στο Υπόλοιπο" -subject:ΑΓΟΡΑ -subject:ΑΝΑΛΗΨΗ -subject:ΕΞΕΡΧΟΜΕΝΟ -subject:ΕΞΟΦΛΗΣΗ -subject:ΠΡΟΜΗΘΕΙΑ'};
+const G_MAX=25,G_MAXB=300,G_ACC="678";
+const g64=s=>{s=String(s||"").replace(/-/g,"+").replace(/_/g,"/");return s+"===".slice((s.length+3)%4)};
+const gText=s=>{const b=atob(g64(s)),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new TextDecoder("utf-8").decode(u)};
+const gFlat=p=>[p].concat(...(p&&p.parts||[]).map(gFlat));
+async function gApi(tok,path){
+  for(let a=0;;a++){
+    const r=await fetch("https://gmail.googleapis.com/gmail/v1/users/me/"+path,{headers:{Authorization:"Bearer "+tok}});
+    if(r.status===401)throw new Error("auth");
+    if((r.status===429||r.status>=500)&&a<3){await new Promise(z=>setTimeout(z,1500*(a+1)));continue}
+    if(!r.ok)throw new Error("Gmail HTTP "+r.status);
+    return r.json();
+  }
+}
+// ίδιο με bankText_() του script: μόνο πιστώσεις (ΠΙ), χωρίς υπόλοιπα
+function gBankText(html,when){
+  const t=String(html||"").replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi," ").replace(/<[^>]+>/g," ")
+    .replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/\|/g," ").replace(/\s+/g," ");
+  const g=re=>{const x=t.match(re);return x?x[1].trim():""};
+  const am=t.match(/Ποσό\s+Συναλλαγής\s*:\s*(-?[\d.,]+)\s*EUR\s*\((ΠΙ|ΧΡ)\)/);
+  if(!am||am[2]!=="ΠΙ")return null;
+  let a=am[1];a=/,\d{1,2}$/.test(a)?a.replace(/\./g,"").replace(",","."):a.replace(/,/g,"");
+  const dm=t.match(/Ημερομηνία\s+Εκτέλεσης\s*:\s*(\d{2})\/(\d{2})\/(\d{2,4})(?:\s+(\d{1,2}:\d{2}))?/);
+  const y=dm?(dm[3].length===2?"20"+dm[3]:dm[3]):"";
+  return {d:dm?y+"-"+dm[2]+"-"+dm[1]:new Date(when).toISOString().slice(0,10),tm:dm&&dm[4]?dm[4]:"",
+    a:Math.round(parseFloat(a)*100)/100,type:g(/Τύπος\s+Συναλλαγής\s*:\s*(.+?)\s+Ημερομηνία/),
+    acc:g(/Λογαριασμός\s*:\s*[\d*\-]*?(\d{1,3})\s/),
+    r:(g(/Αιτιολογία\s*1\s*:\s*(.*?)\s*Αιτιολογία\s*2/)+" "+g(/Αιτιολογία\s*2\s*:\s*(.*?)\s*(?:supportebanking|Email Επικοινωνίας|$)/)).trim(),date:when};
+}
+// q: ό,τι δίνει το dlvQ() (π.χ. "&after=2026/11/01&skip=..."). Επιστρέφει κείμενο JSON όπως το doGet() του script.
+async function gmailLocal(tok,q){
+  const p=new URLSearchParams(String(q||"").replace(/^&/,""));
+  const re=/^\d{4}\/\d{2}\/\d{2}$/;
+  let when=re.test(p.get("after")||"")?" after:"+p.get("after"):" newer_than:150d";
+  if(re.test(p.get("before")||""))when+=" before:"+p.get("before");
+  const skip={};String(p.get("skip")||"").split(",").forEach(s=>{if(s)skip[s]=1});
+  const files=[],seen={};let more=false;
+  const nameOf={D:(fn,id)=>fn.replace(/\.pdf$/i,"")+"_"+id+".pdf",P:(fn,id,n)=>"Pay_"+id+"_"+n+".pdf",
+    I:(fn,id)=>fn.replace(/^Invoice_/i,"Inv_").replace(/\.pdf$/i,"")+"_"+id+".pdf"};
+  for(const [k,fre] of [["D",/^Delivery_\d+\.pdf$/i],["P",/Αναγγελίας Πληρωμής.*\.pdf$/i],["I",/^Invoice_\d+\.pdf$/i]]){
+    let token="";
+    do{
+      if(more)break;
+      const r=await gApi(tok,"messages?maxResults=100&q="+encodeURIComponent(GQ[k]+when)+(token?"&pageToken="+encodeURIComponent(token):""));
+      for(const msg of r.messages||[]){
+        if(skip[msg.id])continue;
+        if(files.length>=G_MAX){more=true;break}
+        const m=await gApi(tok,"messages/"+msg.id+"?format=full");
+        let nf=0;
+        for(const pt of gFlat(m.payload)){
+          const fn=pt.filename||"";
+          if(!fre.test(fn)||!pt.body||!pt.body.attachmentId)continue;
+          const name=nameOf[k](fn,msg.id,nf++);
+          if(seen[name]||skip[name])continue;seen[name]=1;
+          const a=await gApi(tok,"messages/"+msg.id+"/attachments/"+pt.body.attachmentId);
+          files.push({name,date:Number(m.internalDate),b64:g64(a.data)});
+        }
+      }
+      token=r.nextPageToken||"";
+    }while(token&&!more);
+  }
+  const bank=[],info={found:0,read:0,credit:0,err:""};let tk="",nb=0;
+  do{
+    const r=await gApi(tok,"messages?maxResults=100&q="+encodeURIComponent(GQ.B+when)+(tk?"&pageToken="+encodeURIComponent(tk):""));
+    for(const msg of r.messages||[]){
+      if(nb>=G_MAXB)break;
+      if(skip["Bank_"+msg.id]||skip[msg.id])continue;
+      nb++;info.found++;
+      try{
+        const m=await gApi(tok,"messages/"+msg.id+"?format=full");let html="",txt="";
+        for(const pt of gFlat(m.payload)){if(!pt.body||pt.body.data==null)continue;
+          if(!html&&/text\/html/i.test(pt.mimeType||""))html=gText(pt.body.data);if(!txt&&/text\/plain/i.test(pt.mimeType||""))txt=gText(pt.body.data)}
+        info.read++;const c=gBankText(html||txt,Number(m.internalDate));
+        if(c&&c.acc===G_ACC){c.id=msg.id;bank.push(c);info.credit++}
+      }catch(e){if(String(e.message)==="auth")throw e;if(!info.err)info.err=String(e&&e.message||e).slice(0,120)}
+    }
+    tk=r.nextPageToken||"";
+  }while(tk&&nb<G_MAXB);
+  return JSON.stringify({v:6,files,more,bank,bankInfo:info,src:"app"});
+}
+// για Android/iOS: επιστρέφει το JSON ή «ERR:<μήνυμα>» (π.χ. ERR:auth όταν έληξε το token)
+async function gmailLocalJob(tok,q){try{return await gmailLocal(tok,q)}catch(e){return "ERR:"+(e&&e.message||e)}}
+function job(id,p){JOBS[id]=null;Promise.resolve(p).then(v=>{JOBS[id]=JSON.stringify(v===undefined?null:v)},()=>{JOBS[id]="null"});return 1}
 // Android: το παρασκήνιο γράφει στο ίδιο localStorage από άλλη WebView· όταν ξανανοίγει η εφαρμογή διαβάζουμε ξανά τα δεδομένα
 function reloadS(){try{const r=JSON.parse(localStorage.getItem(KEY)||"null");if(r){S=Object.assign({inv:{},manual:{},excl:{},upd:""},r);for(const k of ["manual","excl","eko","shift","dlv","dlvSeen","pay","bank","tinv"])S[k]=S[k]||{}}}catch(e){}render();return 1}
 $("prev").onclick=()=>{const ms=months(build()),i=ms.indexOf(cur);if(i>0){cur=ms[i-1];render()}};
