@@ -42,10 +42,18 @@ input[type=date]{min-width:0;max-width:100%;box-sizing:border-box;-webkit-appear
 #eye svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #eye .off{display:none}.hide #eye .on{display:none}.hide #eye .off{display:block}
 .amt{transition:color .2s,text-shadow .2s}.hide .amt{color:transparent!important;text-shadow:0 0 12px var(--tx),0 0 12px var(--tx);-webkit-user-select:none}.hide .big .amt{text-shadow:0 0 20px var(--ac),0 0 20px var(--ac)}.hide .mut .amt,.hide .ln.mut .amt{text-shadow:0 0 11px var(--mut),0 0 11px var(--mut)}
+/* ανανέωση με σύρσιμο προς τα κάτω (9/12/2026): η ένδειξη κάτω από την κεφαλίδα, το περιεχόμενο κατεβαίνει όσο σέρνεις */
+#ptr{position:fixed;left:0;right:0;top:calc(38px + var(--sat));z-index:19;height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--mut);font-size:14px;font-weight:600;pointer-events:none;opacity:0}
+#ptr svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--ac);stroke-width:2.6;stroke-linecap:round}
+#ptr.run svg{animation:ptrs .8s linear infinite}
+@keyframes ptrs{to{transform:rotate(360deg)}}
+body.ptrm>*:not(h1):not(#ptr):not(script){transform:translateY(var(--ptr,0px))}
+body.ptra>*:not(h1):not(#ptr):not(script),body.ptra #ptr{transition:transform .25s,height .25s,opacity .25s}
 </style>
 </head>
 <body>
 <h1><img id="lg" alt="" src="data:image/png;base64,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"><span id="em" style="display:none;font-size:26px;line-height:30px;width:30px;text-align:center"></span><span id="ttl">TITAN</span></h1>
+<div id="ptr"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="56.5" stroke-dashoffset="56.5"/></svg><span>Ανανέωση</span></div>
 <div class="tabs"><button id="tT">TITAN</button><button id="tI">InterPay</button><button id="tE" class="sec">⛽ ΕΚΟ</button><button id="tW" class="sec">🕒 Tacho</button></div>
 
 <div class="nav">
@@ -166,15 +174,7 @@ function render(){
     h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+ivHead(it)+(it.st==="p"?'<span class="mut"> · έκτακτο, δεν υπολογίζεται</span>':'')+(dv?dlvLine({...it.x,id:it.id}):'')+(it.k==="inc"&&!isOwn(it.x)?dlvChip(it.x):'')+(own.length?payBadge(it,M,pays.length>0,late,g.p):'')+'</span><span>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>';
     if(op)h+=dlvBox(it.x);
   });
-  $("main").innerHTML=gvCard()+h+'</div>'+unpaidCard(G,M,own)+fuelCards(g)+cdCard();
-}
-// έλεγχος της «Σύνδεσης με Google» (S.gv): όσο διαβάζει, και 3 μέρες μετά το τέλος (ver 2: ξεκίνησε ξανά 9/12, χωρίς κρύψιμο με πάτημα)
-function gvCard(){
-  const v=S.gv;if(!v||v.ver!==2||(v.done&&Date.now()-v.done>3*864e5))return "";
-  const n=v.n,t=n.D+" καταστάσεις παραδόσεων, "+n.I+" τιμολόγια ΤΙΤΑΝ/ΙΝΤΕΡΜΠΕΤΟΝ, "+n.P+" σημειώματα πληρωμής, "+n.B+" πιστώσεις τράπεζας (…678)";
-  return '<div class="card" style="font-size:14px">'+(v.done
-    ?'<b>✓ Έλεγχος Gmail (Σύνδεση με Google)</b><br>Διάβασε '+mlab(v.from)+' – σήμερα: '+t+'.<br>'+(v.cmp?(v.cmp.nm?'<span style="color:var(--bad)">⚠ Λείπουν '+v.cmp.nm+' που είχε φέρει το script: '+v.cmp.miss.join(', ')+'</span><br>':'<span style="color:var(--ok,#1a9e6a)">✓ Βρήκε όλα όσα είχε φέρει και το script.</span><br>'):'')+'<span class="mut">Η κάρτα φεύγει μόνη της σε 3 μέρες.</span>'
-    :'<b>Έλεγχος Gmail σε εξέλιξη…</b><br>Ξαναδιαβάζει 12 μήνες με τη νέα σύνδεση'+(S.rf?' (τώρα: '+mlab(S.rf)+')':'')+'. Ως τώρα: '+t+'.<br><span class="mut">Συνεχίζει μόνο του σε κάθε ανανέωση.</span>')+'</div>';
+  $("main").innerHTML=h+'</div>'+unpaidCard(G,M,own)+fuelCards(g)+cdCard();
 }
 // μέρες μέχρι την επόμενη πληρωμή (ίδιες ημερομηνίες με pay())
 function cdCard(){
@@ -474,7 +474,7 @@ function dlvQ(){
   if((S.gsv||1)>=6){
     // v6 μία φορά: ξαναφέρνουμε 12 μήνες, μήνα μήνα, για να έρθουν τα δεύτερα κομμάτια των καταστάσεων και τα email «Invoices»
     if(S.rf){const [y,m]=S.rf.split("-").map(Number),a=new Date(y,m-1,1),b=new Date(y,m,2);S.rfReq=S.rf;
-      const sk=gIds(a-2*D,+b+2*D,S.gv&&!S.gv.done?S.gv.seen:null).join(",");return "&after="+encodeURIComponent(ymd(a))+"&before="+encodeURIComponent(ymd(b))+(sk?"&skip="+encodeURIComponent(sk):"")}
+      const sk=gIds(a-2*D,+b+2*D).join(",");return "&after="+encodeURIComponent(ymd(a))+"&before="+encodeURIComponent(ymd(b))+(sk?"&skip="+encodeURIComponent(sk):"")}
     S.rfReq="";
     const ds=Object.values(S.dlvSeen).filter(Boolean).sort();let after="",lo=Date.now()-155*D;
     if(ds.length&&!S.dlvMore){const t=new Date(ds[ds.length-1]-5*D);after=ymd(t);lo=+t-2*D}
@@ -497,19 +497,8 @@ async function impDlv(t){
   // script v4: φέρνει και τις πιστώσεις της τράπεζας (Piraeus Alerts) → ξαναζητάμε μία φορά 12 μήνες (τα PDF που έχουμε προσπερνιούνται)
   if((r.v||1)>=3&&(S.gsv||1)<3)S.payAll=false;if((r.v||1)>=4&&(S.gsv||1)<4)S.payAll=false;if((r.v||1)>=5&&(S.gsv||1)<5)S.payAll=false;
   // script v6: καταστάσεις με το id του email (κομμάτια / ξανασταλμένες) + τιμολόγια «Invoices» → μία φορά 12 μήνες, μήνα μήνα (βλ. dlvQ)
-  // «Σύνδεση με Google» (9/12/2026): την πρώτη φορά που διαβάζει η ίδια η εφαρμογή (src:"app"), ξαναδιαβάζει μία φορά 12 μήνες
-  // μήνα μήνα, ΧΩΡΙΣ να προσπερνά όσα έφερε το script, και μετρά τι βρήκε (S.gv) για να φανεί ότι διαβάζει σωστά.
-  // Τα ίδια αρχεία δεν διπλασιάζονται (υπογραφές καταστάσεων, ίδια κλειδιά σημειωμάτων/τιμολογίων/πιστώσεων).
-  if(r.src==="app"&&(!S.gv||S.gv.ver!==2||(S.gv.done&&!S.gv.cmp))){S.gv={ver:2,seen:{},n:{D:0,I:0,P:0,B:0},from:mAdd(today().slice(0,7),-12),t:Date.now()};S.rf=S.gv.from;S.rfReq=""}
-  else if(r.src==="app"&&!S.gv.done&&S.rf&&S.rfReq===S.rf){
-    for(const f of r.files||[]){if(S.gv.seen[f.name])continue;S.gv.seen[f.name]=f.date||Date.now();const k=/^Pay_/.test(f.name)?"P":/^Inv_/.test(f.name)?"I":"D";S.gv.n[k]++}
-    for(const b of r.bank||[]){if(!b||!b.id||S.gv.seen["Bank_"+b.id])continue;S.gv.seen["Bank_"+b.id]=b.date||Date.now();S.gv.n.B++}
-    if(!r.more&&mAdd(S.rf,1)>today().slice(0,7)){
-      // σύγκριση με όσα είχε φέρει πριν το script (S.dlvSeen, ίδια ονόματα αρχείων): ό,τι λείπει από τη νέα ανάγνωση
-      const [fy,fm]=S.gv.from.split("-").map(Number),lo=new Date(fy,fm-1,2).getTime(),miss=[];
-      for(const [n,d] of Object.entries(S.dlvSeen))if(d&&d>=lo&&d<S.gv.t-864e5&&!S.gv.seen[n]&&/^(Delivery_\d+_[0-9a-f]{12,}\.pdf|Inv_\d+_[0-9a-f]{12,}\.pdf|Pay_[0-9a-f]{12,}_\d+\.pdf|Bank_[0-9a-f]{12,})$/i.test(n))miss.push(n);
-      S.gv.cmp={miss:miss.slice(0,20),nm:miss.length};S.gv.done=Date.now();S.gv.seen={}}
-  }
+  // ο έλεγχος της «Σύνδεσης με Google» (S.gv, 9/12/2026) ολοκληρώθηκε και καταργήθηκε· σβήνουμε ό,τι έμεινε αποθηκευμένο
+  if(S.gv)delete S.gv;
   if((r.v||1)>=6&&(S.gsv||1)<6){S.rf=mAdd(today().slice(0,7),-12);S.rfReq=""}
   else if(S.rf&&S.rfReq===S.rf&&!r.more){const n=mAdd(S.rf,1);S.rf=n>today().slice(0,7)?"":n;if(!S.rf)S.payAll=true}
   S.rfReq="";S.gsv=r.v||1;
@@ -965,6 +954,41 @@ document.addEventListener("click",ev=>{if(!ev.target.closest||!ev.target.closest
   const h=root.classList.toggle("hide");
   try{window.webkit.messageHandlers.native.postMessage({a:"haptic"})}catch(e){}
 });
+})();
+</script>
+<script>
+// Ανανέωση με σύρσιμο προς τα κάτω (αντί για το κουμπί ↻, 9/12/2026). Η σελίδα ζητά από την εφαρμογή refresh(force)
+// (iOS: messageHandlers.refresh, Android: AndroidNative.refresh). Παλιά builds δεν τα έχουν: τότε δεν ενεργοποιείται.
+// Ο κύκλος γυρίζει ώσπου η εφαρμογή να γράψει κατάσταση διαφορετική από «Ενημέρωση…» (setStatus).
+(function(){
+const B=document.body,P=document.getElementById("ptr"),C=P.querySelector("circle"),TH=64,MAX=90,BUSY="Ενημέρωση…";
+const ios=()=>{try{return !!window.webkit.messageHandlers.refresh}catch(e){return false}};
+const and=()=>{try{return typeof window.AndroidNative.refresh==="function"}catch(e){return false}};
+function haptic(){try{window.webkit.messageHandlers.native.postMessage({a:"haptic"})}catch(e){try{AndroidNative.post('{"a":"haptic"}')}catch(e2){}}}
+let y0=null,x0=0,d=0,pull=false,run=false,last="",saw=false,t0=0,tm=null,armed=false;
+function show(h,p){B.style.setProperty("--ptr",h+"px");P.style.height=h+"px";P.style.opacity=Math.min(1,h/40);
+  C.style.strokeDashoffset=56.5*(1-Math.min(1,p)*.8);P.querySelector("svg").style.transform=run?"":"rotate("+Math.round(p*270)+"deg)"}
+function reset(){B.classList.add("ptra");show(0,0);setTimeout(()=>{B.classList.remove("ptra","ptrm");P.classList.remove("run")},260)}
+function done(){if(!run)return;const w=Math.max(0,700-(Date.now()-t0));clearTimeout(tm);setTimeout(()=>{run=false;reset()},w)}
+function start(){run=true;saw=last===BUSY;t0=Date.now();P.classList.add("run");B.classList.add("ptra");show(52,1);
+  setTimeout(()=>B.classList.remove("ptra"),260);
+  try{if(ios())window.webkit.messageHandlers.refresh.postMessage({});else AndroidNative.refresh()}catch(e){}
+  // χωρίς «Ενημέρωση…» σε 1,5" (π.χ. λείπουν στοιχεία) τελειώνει· σε κάθε περίπτωση το πολύ 2 λεπτά
+  setTimeout(()=>{if(run&&!saw&&last!==BUSY)done()},1500);tm=setTimeout(done,120000)}
+const st0=window.setStatus;
+window.setStatus=function(t){st0(t);last=t;if(!run)return;if(t===BUSY)saw=true;else done()};
+document.addEventListener("touchstart",e=>{y0=null;
+  if(run||e.touches.length!==1||!(ios()||and())||(window.scrollY||document.documentElement.scrollTop)>0)return;
+  if(e.target.closest&&e.target.closest("input,textarea,select,[contenteditable]"))return;
+  y0=e.touches[0].clientY;x0=e.touches[0].clientX;d=0;pull=false;armed=false},{passive:true});
+document.addEventListener("touchmove",e=>{if(y0===null)return;
+  const dy=e.touches[0].clientY-y0,dx=e.touches[0].clientX-x0;
+  if(!pull){if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>8||dy<-4||(window.scrollY||0)>0){y0=null;return}if(dy<8)return;pull=true;B.classList.add("ptrm")}
+  e.preventDefault();
+  d=Math.max(0,dy-8);const h=Math.min(MAX,d*.5);show(h,h/TH);
+  if(h>=TH&&!armed){armed=true;haptic()}else if(h<TH)armed=false},{passive:false});
+function end(){if(y0===null)return;y0=null;if(!pull)return;pull=false;if(Math.min(MAX,d*.5)>=TH)start();else reset()}
+document.addEventListener("touchend",end,{passive:true});document.addEventListener("touchcancel",()=>{if(pull){y0=null;pull=false;reset()}},{passive:true});
 })();
 </script>
 </body>
