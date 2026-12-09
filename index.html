@@ -166,7 +166,15 @@ function render(){
     h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+ivHead(it)+(it.st==="p"?'<span class="mut"> · έκτακτο, δεν υπολογίζεται</span>':'')+(dv?dlvLine({...it.x,id:it.id}):'')+(it.k==="inc"&&!isOwn(it.x)?dlvChip(it.x):'')+(own.length?payBadge(it,M,pays.length>0,late,g.p):'')+'</span><span>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>';
     if(op)h+=dlvBox(it.x);
   });
-  $("main").innerHTML=h+'</div>'+unpaidCard(G,M,own)+fuelCards(g)+cdCard();
+  $("main").innerHTML=gvCard()+h+'</div>'+unpaidCard(G,M,own)+fuelCards(g)+cdCard();
+}
+// έλεγχος της «Σύνδεσης με Google» (S.gv): όσο διαβάζει, και 3 μέρες μετά το τέλος· με πάτημα κρύβεται
+function gvCard(){
+  const v=S.gv;if(!v||v.hide||(v.done&&Date.now()-v.done>3*864e5))return "";
+  const n=v.n,t=n.D+" καταστάσεις παραδόσεων, "+n.I+" τιμολόγια ΤΙΤΑΝ/ΙΝΤΕΡΜΠΕΤΟΝ, "+n.P+" σημειώματα πληρωμής, "+n.B+" πιστώσεις τράπεζας (…678)";
+  return '<div class="card" onclick="S.gv.hide=1;save();render()" style="font-size:14px">'+(v.done
+    ?'<b>✓ Έλεγχος Gmail (Σύνδεση με Google)</b><br>Διάβασε '+mlab(v.from)+' – σήμερα: '+t+'.<br><span class="mut">Πάτα για να κρυφτεί.</span>'
+    :'<b>Έλεγχος Gmail σε εξέλιξη…</b><br>Ξαναδιαβάζει 12 μήνες με τη νέα σύνδεση'+(S.rf?' (τώρα: '+mlab(S.rf)+')':'')+'. Ως τώρα: '+t+'.<br><span class="mut">Συνεχίζει μόνο του σε κάθε ανανέωση.</span>')+'</div>';
 }
 // μέρες μέχρι την επόμενη πληρωμή (ίδιες ημερομηνίες με pay())
 function cdCard(){
@@ -459,14 +467,14 @@ const dlvSig=tr=>tr.length+"|"+Math.round(tr.reduce((a,z)=>a+z.f,0)*100)+"|"+Mat
 // τι ζητάμε από το script: μόνο όσα δεν έχουμε ήδη
 const ymd=t=>t.getFullYear()+"/"+String(t.getMonth()+1).padStart(2,"0")+"/"+String(t.getDate()).padStart(2,"0");
 // v6: τα id των email που έχουμε ήδη (από τα ονόματα Delivery_<αρ>_<id>, Inv_<αρ>_<id>, Pay_<id>_<n>, Bank_<id>), μέσα σε ένα διάστημα
-function gIds(lo,hi){const o={};for(const [n,d] of Object.entries(S.dlvSeen)){if(d&&(d<lo||d>hi))continue;
+function gIds(lo,hi,O){const o={};for(const [n,d] of Object.entries(O||S.dlvSeen)){if(d&&(d<lo||d>hi))continue;
   const m=n.match(/^Bank_([0-9a-f]+)$/i)||n.match(/_([0-9a-f]{12,})(?:_\d+)?\.pdf$/i);if(m)o[m[1]]=1}return Object.keys(o)}
 function dlvQ(){
   const D=864e5;
   if((S.gsv||1)>=6){
     // v6 μία φορά: ξαναφέρνουμε 12 μήνες, μήνα μήνα, για να έρθουν τα δεύτερα κομμάτια των καταστάσεων και τα email «Invoices»
     if(S.rf){const [y,m]=S.rf.split("-").map(Number),a=new Date(y,m-1,1),b=new Date(y,m,2);S.rfReq=S.rf;
-      const sk=gIds(a-2*D,+b+2*D).join(",");return "&after="+encodeURIComponent(ymd(a))+"&before="+encodeURIComponent(ymd(b))+(sk?"&skip="+encodeURIComponent(sk):"")}
+      const sk=gIds(a-2*D,+b+2*D,S.gv&&!S.gv.done?S.gv.seen:null).join(",");return "&after="+encodeURIComponent(ymd(a))+"&before="+encodeURIComponent(ymd(b))+(sk?"&skip="+encodeURIComponent(sk):"")}
     S.rfReq="";
     const ds=Object.values(S.dlvSeen).filter(Boolean).sort();let after="",lo=Date.now()-155*D;
     if(ds.length&&!S.dlvMore){const t=new Date(ds[ds.length-1]-5*D);after=ymd(t);lo=+t-2*D}
@@ -489,6 +497,15 @@ async function impDlv(t){
   // script v4: φέρνει και τις πιστώσεις της τράπεζας (Piraeus Alerts) → ξαναζητάμε μία φορά 12 μήνες (τα PDF που έχουμε προσπερνιούνται)
   if((r.v||1)>=3&&(S.gsv||1)<3)S.payAll=false;if((r.v||1)>=4&&(S.gsv||1)<4)S.payAll=false;if((r.v||1)>=5&&(S.gsv||1)<5)S.payAll=false;
   // script v6: καταστάσεις με το id του email (κομμάτια / ξανασταλμένες) + τιμολόγια «Invoices» → μία φορά 12 μήνες, μήνα μήνα (βλ. dlvQ)
+  // «Σύνδεση με Google» (9/12/2026): την πρώτη φορά που διαβάζει η ίδια η εφαρμογή (src:"app"), ξαναδιαβάζει μία φορά 12 μήνες
+  // μήνα μήνα, ΧΩΡΙΣ να προσπερνά όσα έφερε το script, και μετρά τι βρήκε (S.gv) για να φανεί ότι διαβάζει σωστά.
+  // Τα ίδια αρχεία δεν διπλασιάζονται (υπογραφές καταστάσεων, ίδια κλειδιά σημειωμάτων/τιμολογίων/πιστώσεων).
+  if(r.src==="app"&&!S.gv){S.gv={seen:{},n:{D:0,I:0,P:0,B:0},from:mAdd(today().slice(0,7),-12),t:Date.now()};S.rf=S.gv.from;S.rfReq=""}
+  else if(r.src==="app"&&!S.gv.done&&S.rf&&S.rfReq===S.rf){
+    for(const f of r.files||[]){if(S.gv.seen[f.name])continue;S.gv.seen[f.name]=f.date||Date.now();const k=/^Pay_/.test(f.name)?"P":/^Inv_/.test(f.name)?"I":"D";S.gv.n[k]++}
+    for(const b of r.bank||[]){if(!b||!b.id||S.gv.seen["Bank_"+b.id])continue;S.gv.seen["Bank_"+b.id]=b.date||Date.now();S.gv.n.B++}
+    if(!r.more&&mAdd(S.rf,1)>today().slice(0,7)){S.gv.done=Date.now();S.gv.seen={}}
+  }
   if((r.v||1)>=6&&(S.gsv||1)<6){S.rf=mAdd(today().slice(0,7),-12);S.rfReq=""}
   else if(S.rf&&S.rfReq===S.rf&&!r.more){const n=mAdd(S.rf,1);S.rf=n>today().slice(0,7)?"":n;if(!S.rf)S.payAll=true}
   S.rfReq="";S.gsv=r.v||1;
