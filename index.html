@@ -25,7 +25,7 @@ h1 img{width:30px;height:30px;border-radius:7px;display:block}
 .ln.i{border-top:1px solid var(--bd);font-size:14px;cursor:pointer}
 .ln.x{text-decoration:line-through;opacity:.45}
 .wr{color:var(--wr);font-size:13px;margin-top:8px}
-.chip{display:inline-block;font-size:12px;font-weight:600;border-radius:7px;padding:1px 7px;margin-top:3px}.chip.cr{background:rgba(220,60,50,.12);color:var(--bad)}.chip.cg{background:var(--bg);color:var(--mut)}.chip.cok{background:rgba(10,125,79,.12);color:var(--ac)}.inter .chip{font-size:15px}
+.chip{display:inline-block;font-size:12px;font-weight:600;border-radius:7px;padding:1px 7px;margin-top:3px}.chip.cr{background:rgba(220,60,50,.12);color:var(--bad)}.chip.cg{background:var(--bg);color:var(--mut)}.chip.cok{background:rgba(10,125,79,.12);color:var(--ac)}.inter .chip{font-size:15px}.kd{display:inline-block;font-size:12px;font-weight:700;border-radius:7px;padding:1px 8px}.inter .kd{font-size:15px}
 input{width:100%;font-size:17px;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
 textarea{width:100%;height:90px;font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
 button{width:100%;margin-top:10px;padding:13px;font-size:16px;font-weight:600;border:0;border-radius:12px;background:var(--ac);color:#fff}
@@ -163,7 +163,7 @@ function render(){
   h+='</div>'+(pays.length?payCard(g,net,f,M,pays):'')+'<div class="card"><b>Παραστατικά</b>';
   g.items.sort((a,b)=>a.x.d.localeCompare(b.x.d)).forEach(it=>{
     const dv=it.k==="inc"&&dlvOf(it.x),op=dv&&dlvOpen===it.id;
-    h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+fd(it.x.d)+' · '+(isOwn(it.x)?'Δικό σου τιμολόγιο':it.k==="inc"?'Δρομολόγια':'ΤΠΥ')+' '+(it.x.series?it.x.series+'-':'')+it.x.aa+(it.st==="p"?' · έκτακτο, δεν υπολογίζεται':'')+(dv?dlvLine({...it.x,id:it.id}):'')+(it.k==="inc"&&!isOwn(it.x)?dlvChip(it.x):'')+(own.length?payBadge(it,M,pays.length>0,late,g.p):'')+'</span><span>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>';
+    h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+ivHead(it)+(it.st==="p"?'<span class="mut"> · έκτακτο, δεν υπολογίζεται</span>':'')+(dv?dlvLine({...it.x,id:it.id}):'')+(it.k==="inc"&&!isOwn(it.x)?dlvChip(it.x):'')+(own.length?payBadge(it,M,pays.length>0,late,g.p):'')+'</span><span>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>';
     if(op)h+=dlvBox(it.x);
   });
   $("main").innerHTML=h+'</div>'+unpaidCard(G,M,own)+fuelCards(g)+cdCard();
@@ -550,11 +550,53 @@ const chip=(c,t)=>'<br><span class="chip '+c+'">'+t+'</span>';
 function dlvChip(x){const s=dlvSt(x);if(!s)return"";
   if(s.k==="ok")return dlvParts(s.D)>1?chip("cok","✓ Από "+dlvParts(s.D)+" αρχεία, ίδιο ποσό με το τιμολόγιο"):"";
   if(s.k==="diff")return chip("cr","⚠ Η κατάσταση γράφει "+eur(s.s)+" ("+(s.df>0?"+":"−")+eur(Math.abs(s.df))+")");
-  if(s.k==="none")return chip("cg",esc(dsOf(s.I))+" · χωρίς φορτώσεις");
-  if(s.k==="miss")return chip("cr","⚠ Λείπει η κατάσταση παραδόσεων")+'<br><span class="mut">'+esc(dsOf(s.I))+'</span>';
-  if(s.k==="wait")return chip("cg","Αναμένεται κατάσταση παραδόσεων")+'<br><span class="mut">'+esc(dsOf(s.I))+'</span>';
+  if(s.k==="none")return"";// το είδος (ρήτρα/αποζημίωση) φαίνεται ήδη στην ετικέτα (ivKind)
+  if(s.k==="miss")return chip("cr","⚠ Λείπει η κατάσταση παραδόσεων");
+  if(s.k==="wait")return chip("cg","Αναμένεται κατάσταση παραδόσεων");
   return chip("cg","Δεν βρέθηκε κατάσταση ούτε email τιμολογίου");
 }
+// ---- Ετικέτα είδους σε κάθε τιμολόγιο (επιλογή Manos 9/12/2026: ιδέα Α) ----
+// Δρομολόγια/ρήτρες/αποζημιώσεις: από την περιγραφή του email «Invoices to vendors» (S.tinv). Χρεώσεις ΤΙΤΑΝ: μόνο από τη σειρά,
+// γιατί ούτε το myDATA ούτε το σημείωμα πληρωμής γράφουν περιγραφή (πρωτότυπα 8/12: Θ04Ε = ασφάλιστρα βυτίου 61,55/64,62 €/μήνα,
+// Μ01Τ = ενοίκιο εξοπλισμού 12% χύδην τσιμέντου). Οι άλλες σειρές (Θ06Π, Θ08Π, Θ09Π) δεν έχουν επιβεβαιωθεί → «Χρέωση ΤΙΤΑΝ».
+const KC={trip:"#0a7d4f",fuel:"#b45309",trc:"#7c3aed",comp:"#2563eb",chg:"#c0392b",own:"#2563eb",unk:"#6b7280"};
+const GMN=["Ιανουαρίου","Φεβρουαρίου","Μαρτίου","Απριλίου","Μαΐου","Ιουνίου","Ιουλίου","Αυγούστου","Σεπτεμβρίου","Οκτωβρίου","Νοεμβρίου","Δεκεμβρίου"];
+const PROD=t=>t.replace(/gray cement bulk/i,"Φαιό τσιμέντο χύμα").replace(/^\s+|\s+$/g,"");
+function ivLine(t){
+  const u=upA(t),mm=t.match(/(\d{2})\.(\d{4})\s*$/),mo=mm?MN[+mm[1]-1]:"";
+  if(/ΡΗΤΡΑ ΜΕΤΑΦΟΡ/.test(u))return{k:"trc",l:"Ρήτρα μεταφοράς",t:/READY MIX/.test(u)?"ready mix":""};
+  if(/ΡΗΤΡΑ/.test(u))return{k:"fuel",l:"Ρήτρα καυσίμου",t:mm?GMN[+mm[1]-1]:t.replace(/^\s*ρήτρα\s+(καυσίμου|πετρελαίου)\s*/i,"").replace(/\s+/g," ").trim()};
+  if(/ΔΙΑΦΟΡ\S*\s+ΚΑΥΣΙΜ/.test(u))return{k:"fuel",l:"Διαφορά καυσίμου",t:t.replace(/^.*?καυσίμου\s*/i,"").trim()};
+  if(/ΑΠΟΖΗΜ/.test(u))return{k:"comp",l:"Αποζημίωση",t:t.replace(/^[\s:]*αποζημ\S*\s*\.?\s*/i,"").replace(/\s+/g," ").trim()};
+  if(/ΜΕΤΑΦΟΡ|TRANSFER|SALES|CEMENT|ΤΣΙΜΕΝΤ|ΑΔΡΑΝ|ΑΣΒΕΣΤ/.test(u)){
+    const w=/ΕΣΩΤΕΡΙΚ|INTERNAL/.test(u)?"εσωτερικές":/ΠΩΛΗΣ|SALES/.test(u)?"σε πελάτες":"";
+    return{k:"trip",l:"Δρομολόγια",p:PROD(t.replace(/^.*:\s*/,"").replace(/\d{2}\.\d{4}\s*$/,"")),w,mo};
+  }
+  return{k:"unk",l:"Τιμολόγιο",t:t.replace(/\s+/g," ").trim()};
+}
+function ivKind(it){
+  const x=it.x;
+  if(isOwn(x))return{k:"own",l:"Δικό σου τιμολόγιο"};
+  if(it.k==="tpy"){const s=x.series||"";
+    if(/04Ε$/.test(s))return{k:"chg",l:"Ασφάλιστρα βυτίου"};
+    if(/01Τ$/.test(s))return{k:"chg",l:"Ενοίκιο εξοπλισμού"};
+    return{k:"chg",l:"Χρέωση ΤΙΤΑΝ"}}
+  const I=tinvOf(x);
+  if(I&&I.ds&&I.ds.length){
+    const L=I.ds.map(ivLine),ks=[...new Set(L.map(o=>o.l))];
+    if(ks.length===1&&L[0].k==="trip"){
+      // ο μήνας μόνο όταν δεν υπάρχει κατάσταση (αλλιώς τον γράφει ήδη η γραμμή «N φορτώσεις · τόνοι · μήνας»)
+      const ps=[...new Set(L.map(o=>o.p).filter(Boolean))],ws=[...new Set(L.map(o=>o.w).filter(Boolean))],mo=dlvOf(x)?"":(L.map(o=>o.mo).find(Boolean)||"");
+      return{k:"trip",l:"Δρομολόγια",s:[ps.join(", "),ws.join(" + "),mo].filter(Boolean).join(" · ")}}
+    if(ks.length===1)return{k:L[0].k,l:L[0].l,t:[...new Set(L.map(o=>o.t).filter(Boolean))].join(", ")};
+    return{k:L.some(o=>o.k==="trip")?"trip":L[0].k,l:ks.join(" + ")};
+  }
+  const D=dlvOf(x);if(D)return{k:"trip",l:"Δρομολόγια",s:dlvKind(D)};
+  return{k:"unk",l:"Αυτοτιμολόγηση",s:"χωρίς περιγραφή"};
+}
+function ivHead(it){const v=ivKind(it),c=KC[v.k]||KC.unk;
+  return '<span class="kd" style="background:'+c+'1f;color:'+c+'">'+esc(v.l)+'</span>'+(v.t?' <b>'+esc(v.t)+'</b>':'')
+   +'<br><span class="mut">'+(v.s?esc(v.s)+' · ':'')+fd(it.x.d).slice(0,5)+' · '+(isOwn(it.x)?'':'ΤΠΥ ')+esc(pno(it.x))+'</span>'}
 // πορτοκαλί πλαίσιο στον μήνα: κατάσταση που λείπει ή διαφέρει
 function dlvWarn(g){
   const L=g.items.filter(it=>it.k==="inc"&&!isOwn(it.x)).map(it=>({it,s:dlvSt(it.x)})).filter(o=>o.s&&(o.s.k==="miss"||o.s.k==="diff"));if(!L.length)return"";
