@@ -145,7 +145,7 @@ function render(){
   const M=payMatch(),own=payOwn(M),pays=own.filter(([no])=>g.items.some(it=>M.R[it.id]&&M.R[it.id].no===no)),PI=payIssues(g,M,pays);
   // «δεν βρέθηκε πληρωμή» μόνο για μήνες μέσα στο διάστημα που καλύπτουν τα σημειώματα (όχι για παλιότερους)
   const late=!pays.length&&own.length&&g.p<=own[own.length-1][1].d&&Date.parse(g.p)>=Date.parse(own[0][1].d)-5*864e5;
-  let h='<div class="card"><div class="mut">'+(pays.length?'Πληρώθηκε στις '+[...new Set(g.items.filter(it=>M.R[it.id]).map(it=>M.R[it.id].d))].sort().map(fd).join(' και '):(past?'Εισπράχθηκε':'Θα εισπράξεις')+' στις '+fd(g.p))+'</div>'+'<div class="bigrow">'+(pend?'<div class="big" style="font-size:24px;color:var(--mut)">Αναμένονται τιμολόγια ('+mlab(im)+')</div>':'<div class="big">'+eur(net)+'</div>')+EYE+'</div>'
+  let h='<div class="card"><div class="mut">'+(pays.length?'Πληρώθηκε στις '+[...new Set(g.items.filter(it=>M.R[it.id]).map(it=>M.R[it.id].d))].sort().map(fd).join(' και '):(past?'Εισπράχθηκε':'Θα εισπράξεις')+' στις '+fd(g.p))+'</div>'+'<div class="bigrow">'+(pend?'<div class="big" style="font-size:24px;color:var(--mut)">Αναμένονται τιμολόγια ('+mlab(im)+')</div>':'<div class="big">'+eur(net)+'</div>')+EYE+'</div>'+(pays.length?bankChip(pays,bankMatch()):'')
    +'<div class="ln mut"><span>Τιμολόγια δρομολογίων</span><span>+'+eur(g.inc)+'</span></div>'
    +(fu?'<div class="ln mut"><span>Κρατήσεις ΤΠΥ</span><span>−'+eur(g.tpy)+'</span></div>'
    +'<div class="ln mut"><span>Πετρέλαια</span><span>−'+eur(f)+'</span></div>':'');
@@ -372,7 +372,7 @@ function impEko(t){
   }catch(e){return 0}
 }
 // ---- Καταστάσεις παραδόσεων (PDF από το Gmail μέσω του Apps Script, βλ. TitanPay/gmail-script) ----
-S.dlv=S.dlv||{};S.dlvSeen=S.dlvSeen||{};S.pay=S.pay||{};let dlvOpen=null,dlvAllOpen=false;
+S.dlv=S.dlv||{};S.dlvSeen=S.dlvSeen||{};S.pay=S.pay||{};S.bank=S.bank||{};let dlvOpen=null,dlvAllOpen=false;
 const PDFJS="https://manosvard.github.io/titanpay-ui/vendor/pdfjs-3.11.174/";
 let pdfjsP=null;
 function pdfjsLoad(){
@@ -433,8 +433,10 @@ async function impDlv(t){
   // script v2 φέρνει και σημειώματα πληρωμής: την πρώτη φορά ζητάμε όλο το διάστημα (150 μέρες), για να έρθουν και τα παλιά
   if(S.payAllReq&&!r.more)S.payAll=true;S.payAllReq=0;
   // script v3: στέλνει και το 2ο PDF όταν ΤΙΤΑΝ και ΙΝΤΕΡΜΠΕΤΟΝ είναι στο ίδιο email (η v2 το έχανε) → ξαναζητάμε μία φορά 12 μήνες
-  if((r.v||1)>=3&&(S.gsv||1)<3)S.payAll=false;S.gsv=r.v||1;
-  const files=r.files||[];if(!files.length){save();return 0}
+  // script v4: φέρνει και τις πιστώσεις της τράπεζας (Piraeus Alerts) → ξαναζητάμε μία φορά 12 μήνες (τα PDF που έχουμε προσπερνιούνται)
+  if((r.v||1)>=3&&(S.gsv||1)<3)S.payAll=false;if((r.v||1)>=4&&(S.gsv||1)<4)S.payAll=false;S.gsv=r.v||1;
+  if(Array.isArray(r.bank)){for(const b of r.bank){if(!b||!b.id)continue;if(b.a>0&&b.d)S.bank[b.id]={d:b.d,tm:b.tm||"",a:b.a,acc:b.acc||"",r:String(b.r||"").slice(0,120)};S.dlvSeen["Bank_"+b.id]=b.date||Date.now()}bankPrune()}
+  const files=r.files||[];if(!files.length){save();render();return 0}
   const lib=await pdfjsLoad();let n=0;
   for(const f of files){
     try{
@@ -563,13 +565,52 @@ function payEko(pays){let e=0;for(const [,p] of pays)for(const l of p.ln)if(/^EK
 const BOK='<br><span style="color:var(--ac);font-size:12px;font-weight:600">✓ πληρώθηκε</span>',BNO='<br><span style="color:var(--bad);font-size:12px;font-weight:600">✗ λείπει</span>';
 function payBadge(it,M,inPay,late,gp){const r=M.R[it.id];if(r){if(Math.abs(Math.abs(r.a)-it.x.g)>=0.05)return '<br><span style="color:var(--bad);font-size:12px;font-weight:600">⚠ πληρώθηκε '+eur(Math.abs(r.a))+'</span> <span class="mut">'+fd(r.d).slice(0,5)+'</span>';
   return BOK+' <span class="mut">'+fd(r.d).slice(0,5)+(it.k==='inc'&&Date.parse(r.d)>Date.parse(gp)+7*864e5?' (αργότερα από '+fd(gp).slice(0,5)+')':'')+'</span>'}if(it.st==="p")return"";if(inPay)return BNO+' <span class="mut">δεν είναι στο σημείωμα</span>';if(late)return BNO+' <span class="mut">δεν βρέθηκε πληρωμή</span>';return""}
+// ---- Πιστώσεις τράπεζας (email «Piraeus Alerts», από το ίδιο Apps Script v4): «Μπήκε στην τράπεζα ✓» ανά σημείωμα ----
+// Η ΤΙΤΑΝ και η ΙΝΤΕΡΜΠΕΤΟΝ πληρώνουν πάντα στον εμπορικό λογαριασμό που λήγει σε 678 (Manos 9/12/2026).
+// Η τράπεζα γράφει στην αιτιολογία «ZP2025012449 TITAN»: ZP + έτος + τα 6 τελευταία ψηφία του αριθμού του σημειώματος (5400012449).
+const BANK_ACC="678",BANK_FROM="2026-12-09"; // από τότε είναι ενεργές οι ειδοποιήσεις: πριν από αυτό, σημείωμα χωρίς πίστωση δεν είναι πρόβλημα
+const dDays=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
+function bankMatch(){
+  const R={},used={},C=Object.entries(S.bank||{}).filter(([,c])=>!c.acc||c.acc===BANK_ACC).sort((a,b)=>a[1].d.localeCompare(b[1].d));
+  const P=Object.entries(S.pay).sort((a,b)=>a[1].d.localeCompare(b[1].d)),zp=c=>(c.r.match(/ZP\d{4}(\d{6})/)||[])[1],same=(c,p)=>Math.abs(c.a-p.tot)<0.01;
+  const pass=f=>{for(const [no,p] of P){if(R[no])continue;const e=C.find(([id,c])=>!used[id]&&f(c,p,no));if(e){used[e[0]]=1;R[no]={...e[1],id:e[0]}}}};
+  pass((c,p,no)=>zp(c)===no.slice(-6)&&same(c,p));                                             // 1) αριθμός σημειώματος + ποσό
+  pass((c,p)=>same(c,p)&&dDays(p.d,c.d)>=-7&&dDays(p.d,c.d)<=15);                                // 2) ποσό στο λεπτό + ημερομηνία κοντά
+  pass((c,p,no)=>zp(c)===no.slice(-6)&&c.d.slice(0,4)===p.d.slice(0,4)&&Math.abs(dDays(p.d,c.d))<=15); // 3) ίδιος αριθμός, άλλο ποσό
+  return R;
+}
+// κρατάμε μόνο πιστώσεις που μοιάζουν με ΤΙΤΑΝ/ΙΝΤΕΡΜΠΕΤΟΝ ή ταιριάζουν σε σημείωμα· οι άλλες σβήνονται μετά από 15 μέρες
+// (και πιστώσεις σε άλλο λογαριασμό αμέσως). Επιλογή Manos 9/12: το InterPay του πατέρα του κρατά μόνο τα απαραίτητα.
+function bankPrune(){const B=bankMatch(),u={};for(const c of Object.values(B))u[c.id]=1;
+  for(const [id,c] of Object.entries(S.bank))if(c.acc&&c.acc!==BANK_ACC||!u[id]&&!/ZP\d|TIT|TSIMENT|INTER|ΤΙΤΑΝ|ΙΝΤΕΡ/i.test(c.r)&&dDays(c.d,today())>15)delete S.bank[id]}
+// κατάσταση ενός σημειώματος: ok / amt (άλλο ποσό) / soon (η μέρα δεν ήρθε) / wait (έως 3 μέρες) / miss / null (δεν ελέγχεται)
+function bankSt(no,p,B){const c=B[no];if(c)return {k:Math.abs(c.a-p.tot)<0.01?"ok":"amt",c};
+  if((S.gsv||1)<4||p.d<BANK_FROM)return null;const n=dDays(p.d,today());return {k:n<0?"soon":n<=3?"wait":"miss",n}}
+const bTm=c=>fd(c.d).slice(0,5)+(c.tm?' '+c.tm:'');
+function bankChip(pays,B){
+  const L=pays.map(([no,p])=>({p,s:bankSt(no,p,B)})).filter(x=>x.s);if(!L.length)return"";
+  const box=(bg,col,t)=>'<div style="margin:8px 0 4px;padding:8px 12px;border-radius:10px;background:'+bg+';color:'+col+';font-size:14px">'+t+'</div>';
+  const bad=L.filter(x=>x.s.k==="amt"||x.s.k==="miss"),wt=L.filter(x=>x.s.k==="wait"),sn=L.filter(x=>x.s.k==="soon"),ok=L.filter(x=>x.s.k==="ok");
+  if(bad.length)return box('rgba(220,60,50,.12)','var(--bad)','<b>⚠ '+bad.map(x=>x.s.k==="amt"?'Στην τράπεζα μπήκαν '+eur(x.s.c.a)+' αντί '+eur(x.p.tot)+' ('+bTm(x.s.c)+')':'Δεν μπήκαν στην τράπεζα '+eur(x.p.tot)+' (σημείωμα '+fd(x.p.d).slice(0,5)+', '+x.s.n+' μέρες)').join('<br>')+'</b>');
+  if(wt.length)return box('rgba(230,150,20,.12)','var(--wr)','<b>🏦 Δεν φάνηκε ακόμα στην τράπεζα</b> <span style="opacity:.8">'+wt.map(x=>eur(x.p.tot)+' · σημείωμα '+fd(x.p.d).slice(0,5)).join(', ')+'</span>');
+  if(sn.length&&!ok.length)return box('var(--bg)','var(--mut)','🏦 Αναμένεται στην τράπεζα στις '+sn.map(x=>fd(x.p.d).slice(0,5)).join(' και '));
+  return box('rgba(10,125,79,.10)','var(--ac)','<b>🏦 '+(ok.length>1?'Μπήκαν':'Μπήκε')+' στην τράπεζα ✓</b> '+'<span style="white-space:nowrap">'+ok.map(x=>bTm(x.s.c)).join(' και ')+' · λογ. …'+BANK_ACC+'</span>');
+}
+function bankLine(no,p,B){const s=bankSt(no,p,B);if(!s)return"";
+  const ln=(col,t,r)=>'<div class="ln" style="border-top:1px dashed var(--bd);margin-top:4px;padding-top:6px;font-size:14px"><span style="color:'+col+';font-weight:600">'+t+'</span><span class="mut">'+r+'</span></div>';
+  if(s.k==="ok")return ln('var(--ac)','🏦 Μπήκε στην τράπεζα ✓',bTm(s.c)+' · '+eur(s.c.a));
+  if(s.k==="amt")return ln('var(--bad)','⚠ Στην τράπεζα μπήκε άλλο ποσό',bTm(s.c)+' · '+eur(s.c.a));
+  if(s.k==="soon")return ln('var(--mut)','🏦 Αναμένεται στην τράπεζα',fd(p.d).slice(0,5));
+  if(s.k==="wait")return ln('var(--wr)','🏦 Δεν φάνηκε ακόμα στην τράπεζα',s.n?s.n+(s.n===1?' μέρα':' μέρες'):'σήμερα');
+  return ln('var(--bad)','⚠ Δεν μπήκε στην τράπεζα',s.n+' μέρες');
+}
 // κάρτα «Έλεγχος πληρωμής» για τον μήνα
 // προβλήματα του μήνα: παραστατικά χωρίς πληρωμή, με άλλο ποσό, ή πληρωμένα αργότερα από την αναμενόμενη μέρα
 function payIssues(g,M,pays){const L=g.items.filter(it=>it.st!=="p");
   return {miss:pays.length?L.filter(it=>!M.R[it.id]):[],wrong:L.filter(it=>M.R[it.id]&&Math.abs(Math.abs(M.R[it.id].a)-it.x.g)>=0.05),later:L.filter(it=>it.k==='inc'&&M.R[it.id]&&Date.parse(M.R[it.id].d)>Date.parse(g.p)+7*864e5)}}
 // κάρτα «Έλεγχος πληρωμής»: ανά σημείωμα, τι πληρώθηκε για τα παραστατικά αυτού του μήνα και τι για άλλα
 function payCard(g,net,f,M,pays){
-  const fu=CO[tab].fuel,nm=CO[tab].afm===CO.T.afm?"ΤΙΤΑΝ":"ΙΝΤΕΡΜΠΕΤΟΝ",PI=payIssues(g,M,pays),mine={};for(const it of g.items)if(M.R[it.id])mine[it.id]=1;
+  const fu=CO[tab].fuel,nm=CO[tab].afm===CO.T.afm?"ΤΙΤΑΝ":"ΙΝΤΕΡΜΠΕΤΟΝ",PI=payIssues(g,M,pays),mine={},BK=bankMatch();for(const it of g.items)if(M.R[it.id])mine[it.id]=1;
   const lineOf={};for(const [id,r] of Object.entries(M.R))lineOf[r.no+"|"+id]=1;
   const sgn=a=>(a<0?'−':'+')+eur(Math.abs(a));
   let h='<div class="card"><b>Έλεγχος πληρωμής</b><div class="mut" style="margin:2px 0 4px">Από τα σημειώματα πληρωμής της '+nm+', γραμμή γραμμή</div>';
@@ -581,6 +622,7 @@ function payCard(g,net,f,M,pays){
     if(oth.length)h+='<div class="ln mut"><span>Παραστατικά άλλων μηνών ('+oth.length+')</span><span>'+sgn(sm(oth))+'</span></div>';
     for(const [k,a] of Object.entries(E).sort())h+='<div class="ln mut"><span>Πετρέλαια ΕΚΟ '+mlab(k)+'</span><span>'+sgn(a)+'</span></div>';
     for(const l of payOther([[no,p]],M))h+='<div class="ln mut"><span>Άλλη κράτηση: «'+esc(l.r)+'» '+fd(l.d)+'</span><span>'+sgn(l.a)+'</span></div>';
+    h+=bankLine(no,p,BK);
   }
   const n=g.items.filter(it=>it.st!=="p").length,ok=n-PI.miss.length-PI.wrong.length;
   if(!n);else if(!PI.miss.length&&!PI.wrong.length)h+='<div style="margin-top:8px;color:var(--ac);font-size:14px;font-weight:600">✓ '+(n===1?'Το παραστατικό του μήνα πληρώθηκε':'Και τα '+n+' παραστατικά του μήνα πληρώθηκαν')+' με το σωστό ποσό</div>';
