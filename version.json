@@ -1,11 +1,11 @@
 {
   "android": {
-    "code": 9,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-9.apk",
-    "notes": "Ρυθμίσεις και οθόνη ξεκλειδώματος όπως στο TITAN, πράσινος διακόπτης, φωτεινό/σκούρο όπως το κινητό."
+    "code": 10,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-10.apk",
+    "notes": "Ειδοποιήσεις με κλειστή εφαρμογή: κατάσταση παραδόσεων που λείπει, πληρωμή, τράπεζα."
   },
   "ios": {
-    "build": 36,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-36.ipa"
+    "build": 37,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-37.ipa"
   }
 }
