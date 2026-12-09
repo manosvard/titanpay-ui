@@ -25,6 +25,7 @@ h1 img{width:30px;height:30px;border-radius:7px;display:block}
 .ln.i{border-top:1px solid var(--bd);font-size:14px;cursor:pointer}
 .ln.x{text-decoration:line-through;opacity:.45}
 .wr{color:var(--wr);font-size:13px;margin-top:8px}
+.chip{display:inline-block;font-size:12px;font-weight:600;border-radius:7px;padding:1px 7px;margin-top:3px}.chip.cr{background:rgba(220,60,50,.12);color:var(--bad)}.chip.cg{background:var(--bg);color:var(--mut)}.chip.cok{background:rgba(10,125,79,.12);color:var(--ac)}.inter .chip{font-size:15px}
 input{width:100%;font-size:17px;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
 textarea{width:100%;height:90px;font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
 button{width:100%;margin-top:10px;padding:13px;font-size:16px;font-weight:600;border:0;border-radius:12px;background:var(--ac);color:#fff}
@@ -153,6 +154,7 @@ function render(){
     +[PI.miss.length?'Δεν είναι σε κανένα σημείωμα: '+PI.miss.map(it=>pno(it.x)+' ('+eur(it.x.g)+')').join(', ')+'.':'',...PI.wrong.map(it=>pno(it.x)+': πληρώθηκε '+eur(Math.abs(M.R[it.id].a))+' αντί '+eur(it.x.g)+'.')].filter(Boolean).join(' ')+'</div>';
   else if(PI.later.length)h+='<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(230,150,20,.12);color:var(--wr);font-size:14px"><b>Πληρώθηκαν αργότερα</b><br>'+PI.later.map(it=>pno(it.x)+' στις '+fd(M.R[it.id].d)).join(', ')+' (αναμενόταν '+fd(g.p)+'). Το ποσό είναι σωστό.</div>';
   else if(late)h+='<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(220,60,50,.12);color:var(--bad);font-size:14px"><b>⚠ Δεν βρέθηκε πληρωμή</b><br>Η πληρωμή της '+fd(g.p)+' δεν υπάρχει στα σημειώματα πληρωμής.</div>';
+  h+=dlvWarn(g);
   if(pend)h+='<div class="wr">Τα τιμολόγια του μήνα δεν έχουν εκδοθεί ακόμα. Τα ποσά παραπάνω είναι μόνο οι κρατήσεις που υπάρχουν μέχρι τώρα.</div>';
   else if(part)h+='<div class="wr">Ο μήνας τιμολόγησης μόλις ξεκίνησε και μπορεί να λείπουν τιμολόγια. Το ποσό δεν είναι τελικό.</div>';
   if(src==="n")h+='<div class="mut" style="margin-top:8px">Τα πετρέλαια πληρώνονται με μετρητά, χωρίς κρατήσεις. Τα δικά σου τιμολόγια (ΤΠΥΜ) προστίθενται και πληρώνονται 3 μήνες μετά.</div>';
@@ -161,7 +163,7 @@ function render(){
   h+='</div>'+(pays.length?payCard(g,net,f,M,pays):'')+'<div class="card"><b>Παραστατικά</b>';
   g.items.sort((a,b)=>a.x.d.localeCompare(b.x.d)).forEach(it=>{
     const dv=it.k==="inc"&&dlvOf(it.x),op=dv&&dlvOpen===it.id;
-    h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+fd(it.x.d)+' · '+(isOwn(it.x)?'Δικό σου τιμολόγιο':it.k==="inc"?'Δρομολόγια':'ΤΠΥ')+' '+(it.x.series?it.x.series+'-':'')+it.x.aa+(it.st==="p"?' · έκτακτο, δεν υπολογίζεται':'')+(dv?dlvLine({...it.x,id:it.id}):'')+(own.length?payBadge(it,M,pays.length>0,late,g.p):'')+'</span><span>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>';
+    h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+fd(it.x.d)+' · '+(isOwn(it.x)?'Δικό σου τιμολόγιο':it.k==="inc"?'Δρομολόγια':'ΤΠΥ')+' '+(it.x.series?it.x.series+'-':'')+it.x.aa+(it.st==="p"?' · έκτακτο, δεν υπολογίζεται':'')+(dv?dlvLine({...it.x,id:it.id}):'')+(it.k==="inc"&&!isOwn(it.x)?dlvChip(it.x):'')+(own.length?payBadge(it,M,pays.length>0,late,g.p):'')+'</span><span>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>';
     if(op)h+=dlvBox(it.x);
   });
   $("main").innerHTML=h+'</div>'+unpaidCard(G,M,own)+fuelCards(g)+cdCard();
@@ -372,7 +374,7 @@ function impEko(t){
   }catch(e){return 0}
 }
 // ---- Καταστάσεις παραδόσεων (PDF από το Gmail μέσω του Apps Script, βλ. TitanPay/gmail-script) ----
-S.dlv=S.dlv||{};S.dlvSeen=S.dlvSeen||{};S.pay=S.pay||{};S.bank=S.bank||{};let dlvOpen=null,dlvAllOpen=false;
+S.dlv=S.dlv||{};S.dlvSeen=S.dlvSeen||{};S.pay=S.pay||{};S.bank=S.bank||{};S.tinv=S.tinv||{};let dlvOpen=null,dlvAllOpen=false;
 const PDFJS="https://manosvard.github.io/titanpay-ui/vendor/pdfjs-3.11.174/";
 let pdfjsP=null;
 function pdfjsLoad(){
@@ -418,8 +420,47 @@ async function dlvParse(pdfjs,bytes){
     r.kind=r.kind.replace(/^.*?:\s*/,"");r.doc=r.doc.replace(/\s/g,"")}
   return out;
 }
+// τιμολόγιο «Invoices to vendors» (Invoice_51001xxxxx.pdf): ΤΠΥ, SAP, ημερομηνία, ΑΦΜ πελάτη (ΤΙΤΑΝ/ΙΝΤΕΡΜΠΕΤΟΝ), γραμμές περιγραφής, Γενικό Σύνολο.
+// Οι γραμμές είναι κάτω από «ΕΙΔΟΣ ΥΠΗΡΕΣΙΑΣ» (ή «ΕΙΔΟΣ ΜΕΤΑΦΟΡΑΣ» στα παλιά) και πριν από «Σύνολο Καθαρής Αξίας».
+async function invParse(pdfjs,bytes){
+  const doc=await pdfjs.getDocument({data:bytes,verbosity:0,isEvalSupported:false}).promise;
+  const out={afm:"",tpy:"",sap:"",d:"",g:null,ds:[]},num=s=>parseFloat(s.replace(/\./g,"").replace(",","."));let inD=false,all="";
+  for(let pn=1;pn<=doc.numPages;pn++){
+    const tc=await (await doc.getPage(pn)).getTextContent();
+    const it=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({x:i.transform[4],w:i.width||0,y:i.transform[5],s:i.str})).sort((a,b)=>b.y-a.y);
+    const R=[];for(const i of it){const r=R[R.length-1];if(r&&Math.abs(r.y-i.y)<=2.5)r.a.push(i);else R.push({y:i.y,a:[i]})}
+    for(const r of R){
+      r.a.sort((a,b)=>a.x-b.x);let t="",e=null,m;for(const i of r.a){t+=(e!==null&&i.x-e>1.5?" ":"")+i.s;e=i.x+i.w}t=t.replace(/\s+/g," ").trim();all+=t+"\n";
+      if(!out.tpy&&(m=t.match(/ΤΠΥ\s*(\d{6,})/)))out.tpy=m[1];
+      if(!out.sap&&(m=t.match(/SAP\s*:\s*(\d+)/)))out.sap=m[1];
+      if(!out.d&&(m=t.match(/ΕΚΔΟΣΗΣ\s*:\s*(\d{2})\.(\d{2})\.(\d{4})/)))out.d=m[3]+"-"+m[2]+"-"+m[1];
+      if((m=t.match(/Γενικό Σύνολο\s*:\s*([\d.]+,\d{2})/)))out.g=num(m[1]);
+      if(/^ΕΙΔΟΣ (ΥΠΗΡΕΣΙΑΣ|ΜΕΤΑΦΟΡΑΣ)/.test(t)){inD=true;continue}
+      if(/Σύνολο Καθαρής Αξίας/.test(t)){inD=false;continue}
+      if(inD&&(m=t.match(/^(.+?)\s+\d+%\s+[\d.]+,\d{2}$/)))out.ds.push(m[1].replace(/\s+\.(?=\S)/g,". ").trim());
+    }
+  }
+  for(const m of all.matchAll(/Α\.Φ\.Μ\.?\s*:\s*(\d{9})/g))if(m[1]===CO.T.afm||m[1]===CO.I.afm){out.afm=m[1];break}
+  return out;
+}
+const dlvSig=tr=>tr.length+"|"+Math.round(tr.reduce((a,z)=>a+z.f,0)*100)+"|"+Math.round(tr.reduce((a,z)=>a+z.v,0)*100);
 // τι ζητάμε από το script: μόνο όσα δεν έχουμε ήδη
+const ymd=t=>t.getFullYear()+"/"+String(t.getMonth()+1).padStart(2,"0")+"/"+String(t.getDate()).padStart(2,"0");
+// v6: τα id των email που έχουμε ήδη (από τα ονόματα Delivery_<αρ>_<id>, Inv_<αρ>_<id>, Pay_<id>_<n>, Bank_<id>), μέσα σε ένα διάστημα
+function gIds(lo,hi){const o={};for(const [n,d] of Object.entries(S.dlvSeen)){if(d&&(d<lo||d>hi))continue;
+  const m=n.match(/^Bank_([0-9a-f]+)$/i)||n.match(/_([0-9a-f]{12,})(?:_\d+)?\.pdf$/i);if(m)o[m[1]]=1}return Object.keys(o)}
 function dlvQ(){
+  const D=864e5;
+  if((S.gsv||1)>=6){
+    // v6 μία φορά: ξαναφέρνουμε 12 μήνες, μήνα μήνα, για να έρθουν τα δεύτερα κομμάτια των καταστάσεων και τα email «Invoices»
+    if(S.rf){const [y,m]=S.rf.split("-").map(Number),a=new Date(y,m-1,1),b=new Date(y,m,2);S.rfReq=S.rf;
+      const sk=gIds(a-2*D,+b+2*D).join(",");return "&after="+encodeURIComponent(ymd(a))+"&before="+encodeURIComponent(ymd(b))+(sk?"&skip="+encodeURIComponent(sk):"")}
+    S.rfReq="";
+    const ds=Object.values(S.dlvSeen).filter(Boolean).sort();let after="",lo=Date.now()-155*D;
+    if(ds.length&&!S.dlvMore){const t=new Date(ds[ds.length-1]-5*D);after=ymd(t);lo=+t-2*D}
+    const sk=gIds(lo,Infinity).join(",");
+    return (after?"&after="+encodeURIComponent(after):"")+(sk?"&skip="+encodeURIComponent(sk):"");
+  }
   const ds=Object.values(S.dlvSeen).filter(Boolean).sort();let after="";
   if(S.gsv>=2&&!S.payAll){const t=new Date();t.setMonth(t.getMonth()-12);after=t.getFullYear()+"/"+String(t.getMonth()+1).padStart(2,"0")+"/01";S.payAllReq=1}
   else if(ds.length&&!S.dlvMore){const t=new Date(ds[ds.length-1]-5*864e5);after=t.getFullYear()+"/"+String(t.getMonth()+1).padStart(2,"0")+"/"+String(t.getDate()).padStart(2,"0")}
@@ -434,7 +475,11 @@ async function impDlv(t){
   if(S.payAllReq&&!r.more)S.payAll=true;S.payAllReq=0;
   // script v3: στέλνει και το 2ο PDF όταν ΤΙΤΑΝ και ΙΝΤΕΡΜΠΕΤΟΝ είναι στο ίδιο email (η v2 το έχανε) → ξαναζητάμε μία φορά 12 μήνες
   // script v4: φέρνει και τις πιστώσεις της τράπεζας (Piraeus Alerts) → ξαναζητάμε μία φορά 12 μήνες (τα PDF που έχουμε προσπερνιούνται)
-  if((r.v||1)>=3&&(S.gsv||1)<3)S.payAll=false;if((r.v||1)>=4&&(S.gsv||1)<4)S.payAll=false;if((r.v||1)>=5&&(S.gsv||1)<5)S.payAll=false;S.gsv=r.v||1;
+  if((r.v||1)>=3&&(S.gsv||1)<3)S.payAll=false;if((r.v||1)>=4&&(S.gsv||1)<4)S.payAll=false;if((r.v||1)>=5&&(S.gsv||1)<5)S.payAll=false;
+  // script v6: καταστάσεις με το id του email (κομμάτια / ξανασταλμένες) + τιμολόγια «Invoices» → μία φορά 12 μήνες, μήνα μήνα (βλ. dlvQ)
+  if((r.v||1)>=6&&(S.gsv||1)<6){S.rf=mAdd(today().slice(0,7),-12);S.rfReq=""}
+  else if(S.rf&&S.rfReq===S.rf&&!r.more){const n=mAdd(S.rf,1);S.rf=n>today().slice(0,7)?"":n;if(!S.rf)S.payAll=true}
+  S.rfReq="";S.gsv=r.v||1;
   if(Array.isArray(r.bank)){for(const b of r.bank){if(!b||!b.id)continue;if(b.a>0&&b.d)S.bank[b.id]={d:b.d,tm:b.tm||"",a:b.a,acc:b.acc||"",r:String(b.r||"").slice(0,120)};S.dlvSeen["Bank_"+b.id]=b.date||Date.now()}bankPrune()}
   const files=r.files||[];if(!files.length){save();render();return 0}
   const lib=await pdfjsLoad();let n=0;
@@ -442,18 +487,70 @@ async function impDlv(t){
     try{
       const bin=atob(f.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
       if(/^Pay_/.test(f.name)){const q=await payParse(lib,u);if(q.no&&q.ln.length){S.pay[q.no]={afm:q.afm,d:q.d||new Date(f.date||Date.now()).toISOString().slice(0,10),tot:q.tot!=null?q.tot:Math.round(q.ln.reduce((a,l)=>a+l.a,0)*100)/100,ln:q.ln};n++}S.dlvSeen[f.name]=f.date||Date.now();continue}
+      if(/^Inv_/.test(f.name)){const q=await invParse(lib,u);if(q.afm&&q.tpy){S.tinv[q.afm+"|"+q.tpy]={sap:q.sap,d:q.d,g:q.g,ds:q.ds};n++}S.dlvSeen[f.name]=f.date||Date.now();continue}
       const p=await dlvParse(lib,u);
       const afm=/ΤΙΤΑΝ|TITAN/.test(p.co)?CO.T.afm:/ΙΝΤΕΡΜΠΕΤΟΝ|INTERBETON/.test(p.co)?CO.I.afm:"";
       if(afm&&p.tpy&&p.rows.length){
         const T={};for(const x of p.rows){const k=x.doc||x.d+x.to;const z=T[k]=T[k]||{d:x.d,doc:x.doc,from:x.from,to:x.to,dest:x.dest,kind:x.kind,q:x.q,f:0,v:0};z.f+=x.fare;z.v+=x.vat}
-        S.dlv[afm+"|"+p.tpy]={sap:(f.name.match(/^Delivery_(\d+)/i)||[])[1]||"",truck:p.truck,tot:p.tot,trips:Object.values(T).map(z=>({...z,f:Math.round(z.f*100)/100,v:Math.round(z.v*100)/100})).sort((a,b)=>a.d.localeCompare(b.d))};n++;
+        const tr=Object.values(T).map(z=>({...z,f:Math.round(z.f*100)/100,v:Math.round(z.v*100)/100}));
+        const nm=f.name.match(/^Delivery_(\d+)(?:_([0-9a-f]+))?\.pdf$/i)||[],key=afm+"|"+p.tpy;
+        let D=S.dlv[key];
+        // η ίδια κατάσταση μπορεί να έρθει σε 2 email: σε κομμάτια (5100137854: 1.644,63 + 407,06) ή ξανά ολόκληρη (ΤΠΥ 4123, 7176, 10175, 10782).
+        // Κάθε κομμάτι έχει «υπογραφή» (φορτώσεις|κόμιστρα|ΦΠΑ): ίδια υπογραφή = ξανασταλμένο, δεν προστίθεται δεύτερη φορά.
+        if(D&&!D.parts)D.parts={v5:dlvSig(D.trips)};
+        if(!D)D=S.dlv[key]={sap:nm[1]||"",truck:p.truck,tot:p.tot,parts:{},trips:[]};
+        const sg=dlvSig(tr);
+        if(!Object.values(D.parts).includes(sg)){
+          D.parts[nm[2]||"v5"]=sg;const M={};for(const z of D.trips)M[z.doc||z.d+z.to]={...z};
+          for(const z of tr){const k=z.doc||z.d+z.to;if(M[k]){M[k].f=Math.round((M[k].f+z.f)*100)/100;M[k].v=Math.round((M[k].v+z.v)*100)/100}else M[k]=z}
+          D.trips=Object.values(M).sort((a,b)=>a.d.localeCompare(b.d));if(!D.truck)D.truck=p.truck;if(!D.sap)D.sap=nm[1]||"";
+        }
+        n++;
       }
       S.dlvSeen[f.name]=f.date||Date.now();
-    }catch(e){}
+    }catch(e){S.dlvSeen[f.name]=f.date||Date.now()}
   }
   save();render();return n;
 }
 function dlvOf(x){return x&&S.dlv[x.iss+"|"+x.aa]||null}
+// ---- Κατάσταση παραδόσεων ανά τιμολόγιο δρομολογίων (επιλογή Manos 9/12: ένδειξη στη λίστα + πορτοκαλί πλαίσιο στον μήνα) ----
+// Ρήτρες/αποζημιώσεις δεν έχουν φορτώσεις: τις ξεχωρίζουμε από την περιγραφή του τιμολογίου στο email «Invoices to vendors».
+// Στις μεγάλες καταστάσεις της ΤΙΤΑΝ το σύνολο των γραμμών διαφέρει από το τιμολόγιο έως 0,08 € (στρογγυλοποίηση ανά γραμμή) → ανοχή 0,15 €.
+const DTOL=0.15,CLAUSE=/ΡΗΤΡΑ|ΑΠΟΖΗΜ|ΔΙΑΦΟΡΑΣ ΚΑΥΣΙΜ/,upA=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
+function tinvOf(x){return x&&S.tinv[x.iss+"|"+x.aa]||null}
+const dlvTot=D=>Math.round(D.trips.reduce((a,z)=>a+z.f+z.v,0)*100)/100;
+const dlvParts=D=>D.parts?Object.keys(D.parts).length:1;
+// ok / diff (άλλο ποσό) / none (ρήτρα, αποζημίωση: δεν έχει κατάσταση) / miss (λείπει) / wait (έως 3 μέρες) / unk (ούτε κατάσταση ούτε email τιμολογίου) / null
+function dlvSt(x){
+  const D=dlvOf(x),I=tinvOf(x);
+  if(D){const s=dlvTot(D),df=Math.round((s-x.g)*100)/100;return {k:Math.abs(df)<=DTOL?"ok":"diff",s,df,D,I}}
+  const J=I&&I.ds&&I.ds.length?I:null;
+  if(J&&J.ds.every(t=>CLAUSE.test(upA(t))))return {k:"none",I:J};
+  const n=dDays(x.d,today());
+  if(J)return {k:n>3?"miss":"wait",n,I:J};
+  const fr=Object.values(S.tinv).map(i=>i.d).filter(Boolean).sort()[0];
+  if(fr&&x.d>=fr&&n>7)return {k:"unk",n};
+  return null;
+}
+const dsNice=t=>/^ΡΗΤΡΑ ΜΕΤΑΦΟΡΑΣ/.test(t)?"Ρήτρα μεταφοράς ready mix":t.replace(/\s+/g," ");
+const dsOf=I=>[...new Set(I.ds.map(dsNice))].join(" · ");
+const chip=(c,t)=>'<br><span class="chip '+c+'">'+t+'</span>';
+function dlvChip(x){const s=dlvSt(x);if(!s)return"";
+  if(s.k==="ok")return dlvParts(s.D)>1?chip("cok","✓ Από "+dlvParts(s.D)+" αρχεία, ίδιο ποσό με το τιμολόγιο"):"";
+  if(s.k==="diff")return chip("cr","⚠ Η κατάσταση γράφει "+eur(s.s)+" ("+(s.df>0?"+":"−")+eur(Math.abs(s.df))+")");
+  if(s.k==="none")return chip("cg",esc(dsOf(s.I))+" · χωρίς φορτώσεις");
+  if(s.k==="miss")return chip("cr","⚠ Λείπει η κατάσταση παραδόσεων")+'<br><span class="mut">'+esc(dsOf(s.I))+'</span>';
+  if(s.k==="wait")return chip("cg","Αναμένεται κατάσταση παραδόσεων")+'<br><span class="mut">'+esc(dsOf(s.I))+'</span>';
+  return chip("cg","Δεν βρέθηκε κατάσταση ούτε email τιμολογίου");
+}
+// πορτοκαλί πλαίσιο στον μήνα: κατάσταση που λείπει ή διαφέρει
+function dlvWarn(g){
+  const L=g.items.filter(it=>it.k==="inc"&&!isOwn(it.x)).map(it=>({it,s:dlvSt(it.x)})).filter(o=>o.s&&(o.s.k==="miss"||o.s.k==="diff"));if(!L.length)return"";
+  const ms=L.filter(o=>o.s.k==="miss"),df=L.filter(o=>o.s.k==="diff");
+  const tl=ms.length&&df.length?"Λείπει ή διαφέρει κατάσταση παραδόσεων":ms.length?"Λείπει κατάσταση παραδόσεων":"Η κατάσταση παραδόσεων διαφέρει από το τιμολόγιο";
+  const t=[...ms.map(o=>"ΤΠΥ "+pno(o.it.x)+" ("+eur(o.it.x.g)+", "+esc(dsOf(o.s.I).toLowerCase())+")"),...df.map(o=>"ΤΠΥ "+pno(o.it.x)+": κατάσταση "+eur(o.s.s)+", τιμολόγιο "+eur(o.it.x.g))].join("<br>");
+  return '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(230,150,20,.14);color:var(--wr);font-size:14px"><b>⚠ '+tl+'</b><br>'+t+(ms.length?'<br><span style="opacity:.85">'+(ms.length===1?'Δεν ξέρεις ποιες φορτώσεις πληρώνει.':'Δεν ξέρεις ποιες φορτώσεις πληρώνουν.')+'</span>':'')+'</div>';
+}
 function dlvT(id){dlvOpen=dlvOpen===id?null:id;dlvAllOpen=false;render()}
 function dlvAll(){dlvAllOpen=!dlvAllOpen;render()}
 const t1=n=>n.toLocaleString("el-GR",{maximumFractionDigits:1});
@@ -463,12 +560,12 @@ function dlvSum(D){const q=D.trips.reduce((a,z)=>a+z.q,0),ds=D.trips.map(z=>z.d)
 function dlvKind(D){const c={};for(const z of D.trips)c[z.kind]=(c[z.kind]||0)+1;return (Object.entries(c).sort((a,b)=>b[1]-a[1])[0]||[""])[0]}
 function dlvLine(x){const D=dlvOf(x);if(!D)return"";const s=dlvSum(D);return '<br><span class="mut">'+s.n+' φορτώσεις · '+t1(s.q)+' τόνοι · '+s.per+' '+(dlvOpen===x.id?'⌃':'⌄')+'</span>'}
 function dlvBox(x){
-  const D=dlvOf(x),s=dlvSum(D),fare=D.trips.reduce((a,z)=>a+z.f,0),vat=D.trips.reduce((a,z)=>a+z.v,0),ok=Math.abs(fare+vat-x.g)<0.06;
+  const D=dlvOf(x),s=dlvSum(D),fare=D.trips.reduce((a,z)=>a+z.f,0),vat=D.trips.reduce((a,z)=>a+z.v,0),ok=Math.abs(fare+vat-x.g)<=DTOL,np=dlvParts(D);
   let h='<div style="background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin:4px 0 8px;font-size:14px;cursor:default" onclick="event.stopPropagation()">'
-   +'<div class="mut">Φορτηγό '+esc(D.truck)+' · '+fd(s.a)+' έως '+fd(s.b)+'</div>'
+   +'<div class="mut">Φορτηγό '+esc(D.truck)+' · '+fd(s.a)+' έως '+fd(s.b)+(np>1?' · από '+np+' email':'')+'</div>'
    +'<div class="ln"><span>Φορτώσεις</span><b>'+s.n+'</b></div><div class="ln"><span>Τόνοι '+esc(dlvKind(D).toLowerCase())+'</span><b>'+t1(s.q)+'</b></div>'
    +'<div class="ln"><span>Κόμιστρα</span><span>'+eur(fare)+'</span></div><div class="ln"><span>ΦΠΑ</span><span>'+eur(vat)+'</span></div><div class="ln"><b>Σύνολο</b><b>'+eur(fare+vat)+'</b></div>'
-   +(ok?'<div class="mut">✓ Ίδιο ποσό με το τιμολόγιο στο myDATA</div>':'<div class="wr">⚠ Διαφέρει από το τιμολόγιο στο myDATA ('+eur(x.g)+')</div>');
+   +(ok?'<div class="mut">✓ Ίδιο ποσό με το τιμολόγιο στο myDATA'+(Math.abs(fare+vat-x.g)>=0.005?' (διαφορά στρογγυλοποίησης '+eur(Math.abs(fare+vat-x.g))+')':'')+'</div>':'<div class="wr">⚠ Διαφέρει από το τιμολόγιο στο myDATA ('+eur(x.g)+')</div>');
   const G={};for(const z of D.trips){const k=plc(z.to);const g=G[k]=G[k]||{n:0,q:0,f:0,dest:plc(z.dest)};g.n++;g.q+=z.q;g.f+=z.f}
   h+='<div class="mut" style="margin-top:10px;font-weight:600">Ανά πελάτη</div>';
   for(const [k,g] of Object.entries(G).sort((a,b)=>b[1].f-a[1].f))h+='<div class="ln" style="border-top:1px solid var(--bd)"><span>'+k+'<br><span class="mut">'+g.dest+' · '+g.n+' φορτ. · '+t1(g.q)+' τ</span></span><span>'+eur(g.f)+'</span></div>';
@@ -642,6 +739,36 @@ function unpaidCard(G,M,own){
   for(const a of A)h+='<div class="ln i" onclick="cur=\''+a.pm+'\';render();scrollTo(0,0)"><span>'+(a.late?'<span style="color:var(--bad)">Καθυστερεί · ήταν '+fd(a.p).slice(0,5)+'</span>':mlab(a.pm))+' · '+a.n+' '+(a.n===1?'τιμολόγιο':'τιμολόγια')+'<br><span class="mut">'+(a.late?mlab(a.pm):'πληρωμή '+fd(a.p).slice(0,5))+'</span></span><span'+(a.late?' style="color:var(--bad)"':'')+'>'+eur(a.s)+'</span></div>';
   return h+'<div class="ln i"><b>Σου χρωστάνε</b><b>'+eur(sum)+'</b></div><div class="mut" style="margin-top:6px">Τελευταίο σημείωμα: '+fd(last)+' · '+eur(own[own.length-1][1].tot)+'</div></div>';
 }
+// ---- Ειδοποιήσεις με κλειστή εφαρμογή (επιλογή Manos 9/12): τις διαβάζει η εφαρμογή στο παρασκήνιο ----
+// (iOS: BGAppRefresh, Android: WorkManager). Κάθε πρόβλημα έχει σταθερό κλειδί k· ειδοποίηση μόνο για κλειδί που δεν έχει ξαναφανεί
+// και μόνο αν η ημερομηνία d (τιμολόγιο / ημέρα πληρωμής / σημείωμα) είναι μέσα στις τελευταίες 45 μέρες.
+function alerts(){
+  const out={},keep=tab,add=(k,t,b,d)=>{if(!out[k])out[k]={k,t,b,d}};
+  try{
+    for(const t of MODE==="inter"?["I"]:["T","I"]){
+      tab=t;const nm=t==="T"?"ΤΙΤΑΝ":"ΙΝΤΕΡΜΠΕΤΟΝ",G=build(),M=payMatch(),own=payOwn(M),BK=bankMatch(),td=today();
+      for(const pm of Object.keys(G).sort()){const g=G[pm];
+        for(const it of g.items){if(it.k!=="inc"||isOwn(it.x))continue;const s=dlvSt(it.x);if(!s)continue;
+          if(s.k==="miss")add("dm|"+it.id,"Λείπει κατάσταση παραδόσεων",nm+" ΤΠΥ "+pno(it.x)+" ("+eur(it.x.g)+", "+fd(it.x.d)+"): "+dsOf(s.I),it.x.d);
+          if(s.k==="diff")add("dd|"+it.id+"|"+Math.round(s.s*100),"Η κατάσταση διαφέρει από το τιμολόγιο",nm+" ΤΠΥ "+pno(it.x)+": κατάσταση "+eur(s.s)+", τιμολόγιο "+eur(it.x.g),it.x.d)}
+        if(!own.length)continue;
+        const pays=own.filter(([no])=>g.items.some(it=>M.R[it.id]&&M.R[it.id].no===no)),PI=payIssues(g,M,pays);
+        for(const it of PI.miss)add("pm|"+it.id,"Λείπει πληρωμή",nm+": το "+pno(it.x)+" ("+eur(it.x.g)+") δεν είναι σε κανένα σημείωμα πληρωμής",g.p);
+        for(const it of PI.wrong)add("pw|"+it.id,"Πληρώθηκε λάθος ποσό",nm+" "+pno(it.x)+": πληρώθηκε "+eur(Math.abs(M.R[it.id].a))+" αντί "+eur(it.x.g),g.p);
+        // δεν ήρθε κανένα σημείωμα για πληρωμή που έπρεπε να έχει γίνει πριν από 5+ μέρες (μόνο από τον πρώτο μήνα με σημειώματα)
+        if(!pays.length&&g.inc>0&&Date.parse(g.p)>=Date.parse(own[0][1].d)-5*864e5&&dDays(g.p,td)>5)add("pl|"+t+"|"+pm,"Δεν ήρθε πληρωμή",nm+": η πληρωμή της "+fd(g.p)+" δεν βρέθηκε σε σημείωμα πληρωμής",g.p);
+        for(const [no,p] of pays){const b=bankSt(no,p,BK);if(!b)continue;
+          if(b.k==="amt")add("ba|"+no,"Άλλο ποσό στην τράπεζα",nm+": μπήκαν "+eur(b.c.a)+" αντί "+eur(p.tot)+" ("+bTm(b.c)+")",p.d);
+          if(b.k==="miss")add("bm|"+no,"Δεν μπήκαν στην τράπεζα",nm+": "+eur(p.tot)+" από το σημείωμα της "+fd(p.d)+" ("+b.n+" μέρες)",p.d)}
+      }
+    }
+  }catch(e){}finally{tab=keep}
+  return Object.values(out);
+}
+// Android: το evaluateJavascript δεν περιμένει Promise· η εφαρμογή ξεκινά job(id, impDlv(…)) και ρωτά JOBS[id] ώσπου να μην είναι null
+const JOBS={};function job(id,p){JOBS[id]=null;Promise.resolve(p).then(v=>{JOBS[id]=JSON.stringify(v===undefined?null:v)},()=>{JOBS[id]="null"});return 1}
+// Android: το παρασκήνιο γράφει στο ίδιο localStorage από άλλη WebView· όταν ξανανοίγει η εφαρμογή διαβάζουμε ξανά τα δεδομένα
+function reloadS(){try{const r=JSON.parse(localStorage.getItem(KEY)||"null");if(r){S=Object.assign({inv:{},manual:{},excl:{},upd:""},r);for(const k of ["manual","excl","eko","shift","dlv","dlvSeen","pay","bank","tinv"])S[k]=S[k]||{}}}catch(e){}render();return 1}
 $("prev").onclick=()=>{const ms=months(build()),i=ms.indexOf(cur);if(i>0){cur=ms[i-1];render()}};
 $("next").onclick=()=>{const ms=months(build()),i=ms.indexOf(cur);if(i<ms.length-1){cur=ms[i+1];render()}};
 function setTab(t){curMap[tab]=cur;tab=t;cur=curMap[t]||null;$("ttl").textContent=CO[t].name;{const e=t==="E"||t==="W";$("lg").style.display=e?"none":"block";$("em").style.display=e?"block":"none";$("em").textContent=e?CO[t].ic:""}$("tT").className=t==="T"?"":"sec";$("tI").className=t==="I"?"":"sec";$("tE").className=t==="E"?"":"sec";$("tW").className=t==="W"?"":"sec";render()}
