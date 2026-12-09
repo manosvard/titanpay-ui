@@ -917,7 +917,21 @@ async function gmailLocal(tok,q){
   return JSON.stringify({v:6,files,more,bank,bankInfo:info,src:"app"});
 }
 // για Android/iOS: επιστρέφει το JSON ή «ERR:<μήνυμα>» (π.χ. ERR:auth όταν έληξε το token)
-async function gmailLocalJob(tok,q){try{return await gmailLocal(tok,q)}catch(e){return "ERR:"+(e&&e.message||e)}}
+// Η σελίδα φέρνει και περνά η ίδια μήνα-μήνα ό,τι λείπει (S.rf: 12 μήνες την πρώτη φορά, S.dlvMore: κι άλλα), για έως G_LOOP.
+// (9/12/2026: η εφαρμογή έκανε μόνο 4 γύρους ανά ανανέωση και έγραφε «Gmail ✓» με τους πρόσφατους μήνες να λείπουν.)
+// Στην εφαρμογή επιστρέφει άδεια απάντηση (όλα έχουν ήδη περαστεί)· μετά τον 1ο γύρο ένα σφάλμα δεν σταματά την εφαρμογή.
+const G_LOOP=120000;
+async function gmailLocalJob(tok,q){
+  let j;try{j=await gmailLocal(tok,q)}catch(e){return "ERR:"+(e&&e.message||e)}
+  const t0=Date.now(),stub=()=>{S.rfReq="";return JSON.stringify({v:6,files:[],more:!!S.dlvMore,bank:[],src:"app"})};
+  try{
+    for(;;){
+      if(await impDlv(j)===-1)return stub();
+      if(!(S.dlvMore||S.rf)||Date.now()-t0>G_LOOP)return stub();
+      j=await gmailLocal(tok,dlvQ());
+    }
+  }catch(e){return stub()}
+}
 function job(id,p){JOBS[id]=null;Promise.resolve(p).then(v=>{JOBS[id]=JSON.stringify(v===undefined?null:v)},()=>{JOBS[id]="null"});return 1}
 // Android: το παρασκήνιο γράφει στο ίδιο localStorage από άλλη WebView· όταν ξανανοίγει η εφαρμογή διαβάζουμε ξανά τα δεδομένα
 function reloadS(){try{const r=JSON.parse(localStorage.getItem(KEY)||"null");if(r){S=Object.assign({inv:{},manual:{},excl:{},upd:""},r);for(const k of ["manual","excl","eko","shift","dlv","dlvSeen","pay","bank","tinv"])S[k]=S[k]||{}}}catch(e){}render();return 1}
