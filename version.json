@@ -1,8 +1,8 @@
 {
   "android": {
-    "code": 14,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-14.apk",
-    "notes": "Σύνδεση με Google μόνο για την εφαρμογή: ο λογαριασμός δεν μπαίνει πια στο κινητό. Συνδέσου ξανά: Ρυθμίσεις → Gmail · Φορτώσεις → Σύνδεση με Google."
+    "code": 15,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-15.apk",
+    "notes": "Νέο εικονίδιο: ο τράκτορας με επικαθήμενη ανατροπή «inter»."
   },
   "ios": {
     "build": 40,
