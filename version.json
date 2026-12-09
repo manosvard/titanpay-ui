@@ -1,11 +1,11 @@
 {
   "android": {
-    "code": 11,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-11.apk",
-    "notes": "Σύνδεση με Google: το Gmail χωρίς script (Ρυθμίσεις → Gmail · Φορτώσεις)."
+    "code": 12,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-12.apk",
+    "notes": "Το Gmail διαβάζεται μόνο με Σύνδεση με Google (το παλιό script καταργήθηκε). Ρυθμίσεις → Gmail · Φορτώσεις → Σύνδεση με Google."
   },
   "ios": {
-    "build": 38,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-38.ipa"
+    "build": 39,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-39.ipa"
   }
 }
