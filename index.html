@@ -434,7 +434,7 @@ async function impDlv(t){
   if(S.payAllReq&&!r.more)S.payAll=true;S.payAllReq=0;
   // script v3: στέλνει και το 2ο PDF όταν ΤΙΤΑΝ και ΙΝΤΕΡΜΠΕΤΟΝ είναι στο ίδιο email (η v2 το έχανε) → ξαναζητάμε μία φορά 12 μήνες
   // script v4: φέρνει και τις πιστώσεις της τράπεζας (Piraeus Alerts) → ξαναζητάμε μία φορά 12 μήνες (τα PDF που έχουμε προσπερνιούνται)
-  if((r.v||1)>=3&&(S.gsv||1)<3)S.payAll=false;if((r.v||1)>=4&&(S.gsv||1)<4)S.payAll=false;S.gsv=r.v||1;
+  if((r.v||1)>=3&&(S.gsv||1)<3)S.payAll=false;if((r.v||1)>=4&&(S.gsv||1)<4)S.payAll=false;if((r.v||1)>=5&&(S.gsv||1)<5)S.payAll=false;S.gsv=r.v||1;
   if(Array.isArray(r.bank)){for(const b of r.bank){if(!b||!b.id)continue;if(b.a>0&&b.d)S.bank[b.id]={d:b.d,tm:b.tm||"",a:b.a,acc:b.acc||"",r:String(b.r||"").slice(0,120)};S.dlvSeen["Bank_"+b.id]=b.date||Date.now()}bankPrune()}
   const files=r.files||[];if(!files.length){save();render();return 0}
   const lib=await pdfjsLoad();let n=0;
