@@ -579,9 +579,10 @@ function bankMatch(){
   pass((c,p,no)=>zp(c)===no.slice(-6)&&c.d.slice(0,4)===p.d.slice(0,4)&&Math.abs(dDays(p.d,c.d))<=15); // 3) ίδιος αριθμός, άλλο ποσό
   return R;
 }
-// κρατάμε μόνο πιστώσεις που μοιάζουν με ΤΙΤΑΝ/ΙΝΤΕΡΜΠΕΤΟΝ ή ταιριάζουν σε σημείωμα· οι άλλες σβήνονται μετά από 60 μέρες
+// κρατάμε μόνο πιστώσεις που μοιάζουν με ΤΙΤΑΝ/ΙΝΤΕΡΜΠΕΤΟΝ ή ταιριάζουν σε σημείωμα· οι άλλες σβήνονται μετά από 15 μέρες
+// (και πιστώσεις σε άλλο λογαριασμό αμέσως). Επιλογή Manos 9/12: το InterPay του πατέρα του κρατά μόνο τα απαραίτητα.
 function bankPrune(){const B=bankMatch(),u={};for(const c of Object.values(B))u[c.id]=1;
-  for(const [id,c] of Object.entries(S.bank))if(!u[id]&&!/ZP\d|TIT|TSIMENT|INTER|ΤΙΤΑΝ|ΙΝΤΕΡ/i.test(c.r)&&dDays(c.d,today())>60)delete S.bank[id]}
+  for(const [id,c] of Object.entries(S.bank))if(c.acc&&c.acc!==BANK_ACC||!u[id]&&!/ZP\d|TIT|TSIMENT|INTER|ΤΙΤΑΝ|ΙΝΤΕΡ/i.test(c.r)&&dDays(c.d,today())>15)delete S.bank[id]}
 // κατάσταση ενός σημειώματος: ok / amt (άλλο ποσό) / soon (η μέρα δεν ήρθε) / wait (έως 3 μέρες) / miss / null (δεν ελέγχεται)
 function bankSt(no,p,B){const c=B[no];if(c)return {k:Math.abs(c.a-p.tot)<0.01?"ok":"amt",c};
   if((S.gsv||1)<4||p.d<BANK_FROM)return null;const n=dDays(p.d,today());return {k:n<0?"soon":n<=3?"wait":"miss",n}}
