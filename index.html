@@ -173,7 +173,7 @@ function gvCard(){
   const v=S.gv;if(!v||v.ver!==2||(v.done&&Date.now()-v.done>3*864e5))return "";
   const n=v.n,t=n.D+" καταστάσεις παραδόσεων, "+n.I+" τιμολόγια ΤΙΤΑΝ/ΙΝΤΕΡΜΠΕΤΟΝ, "+n.P+" σημειώματα πληρωμής, "+n.B+" πιστώσεις τράπεζας (…678)";
   return '<div class="card" style="font-size:14px">'+(v.done
-    ?'<b>✓ Έλεγχος Gmail (Σύνδεση με Google)</b><br>Διάβασε '+mlab(v.from)+' – σήμερα: '+t+'.<br><span class="mut">Η κάρτα φεύγει μόνη της σε 3 μέρες.</span>'
+    ?'<b>✓ Έλεγχος Gmail (Σύνδεση με Google)</b><br>Διάβασε '+mlab(v.from)+' – σήμερα: '+t+'.<br>'+(v.cmp?(v.cmp.nm?'<span style="color:var(--bad)">⚠ Λείπουν '+v.cmp.nm+' που είχε φέρει το script: '+v.cmp.miss.join(', ')+'</span><br>':'<span style="color:var(--ok,#1a9e6a)">✓ Βρήκε όλα όσα είχε φέρει και το script.</span><br>'):'')+'<span class="mut">Η κάρτα φεύγει μόνη της σε 3 μέρες.</span>'
     :'<b>Έλεγχος Gmail σε εξέλιξη…</b><br>Ξαναδιαβάζει 12 μήνες με τη νέα σύνδεση'+(S.rf?' (τώρα: '+mlab(S.rf)+')':'')+'. Ως τώρα: '+t+'.<br><span class="mut">Συνεχίζει μόνο του σε κάθε ανανέωση.</span>')+'</div>';
 }
 // μέρες μέχρι την επόμενη πληρωμή (ίδιες ημερομηνίες με pay())
@@ -500,11 +500,15 @@ async function impDlv(t){
   // «Σύνδεση με Google» (9/12/2026): την πρώτη φορά που διαβάζει η ίδια η εφαρμογή (src:"app"), ξαναδιαβάζει μία φορά 12 μήνες
   // μήνα μήνα, ΧΩΡΙΣ να προσπερνά όσα έφερε το script, και μετρά τι βρήκε (S.gv) για να φανεί ότι διαβάζει σωστά.
   // Τα ίδια αρχεία δεν διπλασιάζονται (υπογραφές καταστάσεων, ίδια κλειδιά σημειωμάτων/τιμολογίων/πιστώσεων).
-  if(r.src==="app"&&(!S.gv||S.gv.ver!==2)){S.gv={ver:2,seen:{},n:{D:0,I:0,P:0,B:0},from:mAdd(today().slice(0,7),-12),t:Date.now()};S.rf=S.gv.from;S.rfReq=""}
+  if(r.src==="app"&&(!S.gv||S.gv.ver!==2||(S.gv.done&&!S.gv.cmp))){S.gv={ver:2,seen:{},n:{D:0,I:0,P:0,B:0},from:mAdd(today().slice(0,7),-12),t:Date.now()};S.rf=S.gv.from;S.rfReq=""}
   else if(r.src==="app"&&!S.gv.done&&S.rf&&S.rfReq===S.rf){
     for(const f of r.files||[]){if(S.gv.seen[f.name])continue;S.gv.seen[f.name]=f.date||Date.now();const k=/^Pay_/.test(f.name)?"P":/^Inv_/.test(f.name)?"I":"D";S.gv.n[k]++}
     for(const b of r.bank||[]){if(!b||!b.id||S.gv.seen["Bank_"+b.id])continue;S.gv.seen["Bank_"+b.id]=b.date||Date.now();S.gv.n.B++}
-    if(!r.more&&mAdd(S.rf,1)>today().slice(0,7)){S.gv.done=Date.now();S.gv.seen={}}
+    if(!r.more&&mAdd(S.rf,1)>today().slice(0,7)){
+      // σύγκριση με όσα είχε φέρει πριν το script (S.dlvSeen, ίδια ονόματα αρχείων): ό,τι λείπει από τη νέα ανάγνωση
+      const [fy,fm]=S.gv.from.split("-").map(Number),lo=new Date(fy,fm-1,2).getTime(),miss=[];
+      for(const [n,d] of Object.entries(S.dlvSeen))if(d&&d>=lo&&d<S.gv.t-864e5&&!S.gv.seen[n]&&/^(Delivery_\d+_[0-9a-f]{12,}\.pdf|Inv_\d+_[0-9a-f]{12,}\.pdf|Pay_[0-9a-f]{12,}_\d+\.pdf|Bank_[0-9a-f]{12,})$/i.test(n))miss.push(n);
+      S.gv.cmp={miss:miss.slice(0,20),nm:miss.length};S.gv.done=Date.now();S.gv.seen={}}
   }
   if((r.v||1)>=6&&(S.gsv||1)<6){S.rf=mAdd(today().slice(0,7),-12);S.rfReq=""}
   else if(S.rf&&S.rfReq===S.rf&&!r.more){const n=mAdd(S.rf,1);S.rf=n>today().slice(0,7)?"":n;if(!S.rf)S.payAll=true}
