@@ -24,6 +24,7 @@ h1 img{width:30px;height:30px;border-radius:7px;display:block}
 .ln{display:flex;justify-content:space-between;padding:4px 0;gap:8px}
 .ln.i{border-top:1px solid var(--bd);font-size:14px;cursor:pointer}
 .ln.x{text-decoration:line-through;opacity:.45}
+.opb{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px;padding:10px 12px;border-radius:10px;cursor:pointer;background:rgba(10,125,79,.12);color:var(--ac);font-weight:700;font-size:14px}.opb .opa{font-size:18px;line-height:1}.inter .opb{font-size:17px;padding:11px 14px}
 .wr{color:var(--wr);font-size:13px;margin-top:8px}
 .chip{display:inline-block;font-size:12px;font-weight:600;border-radius:7px;padding:1px 7px;margin-top:3px}.chip.cr{background:rgba(220,60,50,.12);color:var(--bad)}.chip.cg{background:var(--bg);color:var(--mut)}.chip.cok{background:rgba(10,125,79,.12);color:var(--ac)}.inter .chip{font-size:15px}.kd{display:inline-block;font-size:12px;font-weight:700;border-radius:7px;padding:1px 8px}.inter .kd{font-size:15px}
 input{width:100%;font-size:17px;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
@@ -171,7 +172,7 @@ function render(){
   h+='</div>'+(pays.length?payCard(g,net,f,M,pays):'')+'<div class="card"><b>Παραστατικά</b>';
   g.items.sort((a,b)=>a.x.d.localeCompare(b.x.d)).forEach(it=>{
     const dv=it.k==="inc"&&dlvOf(it.x),op=dv&&dlvOpen===it.id;
-    h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+ivHead(it)+(it.st==="p"?'<span class="mut"> · έκτακτο, δεν υπολογίζεται</span>':'')+(dv?dlvLine({...it.x,id:it.id}):'')+(it.k==="inc"&&!isOwn(it.x)?dlvChip(it.x):'')+(own.length?payBadge(it,M,pays.length>0,late,g.p):'')+'</span><span>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>';
+    h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+ivHead(it)+(it.st==="p"?'<span class="mut"> · έκτακτο, δεν υπολογίζεται</span>':'')+(dv?dlvLine({...it.x,id:it.id}):'')+(it.k==="inc"&&!isOwn(it.x)?dlvChip(it.x):'')+(own.length?payBadge(it,M,pays.length>0,late,g.p):'')+'</span><span'+(dv?' style="white-space:nowrap"':'')+'>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>'+(dv?dlvBtn({...it.x,id:it.id}):'');
     if(op)h+=dlvBox(it.x);
   });
   $("main").innerHTML=h+'</div>'+unpaidCard(G,M,own)+fuelCards(g)+cdCard();
@@ -623,7 +624,9 @@ const plc=s=>esc(s.replace(/^Μονάδα Ετ\.?\s*Σκυροδ\.?\s*/,"Σκυ�
 function dlvSum(D){const q=D.trips.reduce((a,z)=>a+z.q,0),ds=D.trips.map(z=>z.d),a=ds[0],b=ds[ds.length-1];
   const per=a&&a.slice(0,7)===b.slice(0,7)?MN[+a.slice(5,7)-1]:(a?fd(a).slice(0,5)+"–"+fd(b).slice(0,5):"");return {n:D.trips.length,q,per,a,b}}
 function dlvKind(D){const c={};for(const z of D.trips)c[z.kind]=(c[z.kind]||0)+1;return (Object.entries(c).sort((a,b)=>b[1]-a[1])[0]||[""])[0]}
-function dlvLine(x){const D=dlvOf(x);if(!D)return"";const s=dlvSum(D);return '<br><span class="mut">'+s.n+' φορτώσεις · '+t1(s.q)+' τόνοι · '+s.per+' '+(dlvOpen===x.id?'⌃':'⌄')+'</span>'}
+// πράσινη λωρίδα «Δες τις N φορτώσεις ›» ώστε να φαίνεται ότι το τιμολόγιο ανοίγει (επιλογή Manos 10/12/2026: ιδέα Α)
+function dlvLine(x){const D=dlvOf(x);if(!D)return"";const s=dlvSum(D);return '<br><span class="mut">'+s.n+' φορτώσεις · '+t1(s.q)+' τόνοι · '+s.per+'</span>'}
+function dlvBtn(x){const D=dlvOf(x);if(!D)return"";const n=D.trips.length,o=dlvOpen===x.id;return '<div class="opb" onclick="dlvT(\''+x.id+'\')"><span>'+(o?'Κλείσιμο':'📦 Δες τις '+n+' φορτώσεις')+'</span><span class="opa">'+(o?'⌃':'›')+'</span></div>'}
 function dlvBox(x){
   const D=dlvOf(x),s=dlvSum(D),fare=D.trips.reduce((a,z)=>a+z.f,0),vat=D.trips.reduce((a,z)=>a+z.v,0),ok=Math.abs(fare+vat-x.g)<=DTOL,np=dlvParts(D);
   let h='<div style="background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin:4px 0 8px;font-size:14px;cursor:default" onclick="event.stopPropagation()">'
