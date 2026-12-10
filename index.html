@@ -175,7 +175,7 @@ function render(){
     h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+ivHead(it)+(it.st==="p"?'<span class="mut"> · έκτακτο, δεν υπολογίζεται</span>':'')+(dv?dlvLine({...it.x,id:it.id}):'')+(it.k==="inc"&&!isOwn(it.x)?dlvChip(it.x):'')+(own.length?payBadge(it,M,pays.length>0,late,g.p):'')+'</span><span'+(dv?' style="white-space:nowrap"':'')+'>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>'+(dv?dlvBtn({...it.x,id:it.id}):'');
     if(op)h+=dlvBox(it.x);
   });
-  $("main").innerHTML=h+'</div>'+unpaidCard(G,M,own)+fuelCards(g)+cdCard();
+  $("main").innerHTML=h+'</div>'+unpaidCard(G,M,own)+ritCard(g)+fuelCards(g)+cdCard();
 }
 // μέρες μέχρι την επόμενη πληρωμή (ίδιες ημερομηνίες με pay())
 function cdCard(){
@@ -384,6 +384,14 @@ function impEko(t){
 }
 // ---- Καταστάσεις παραδόσεων (PDF από το Gmail μέσω του Apps Script, βλ. TitanPay/gmail-script) ----
 S.dlv=S.dlv||{};S.dlvSeen=S.dlvSeen||{};S.pay=S.pay||{};S.bank=S.bank||{};S.tinv=S.tinv||{};let dlvOpen=null,dlvAllOpen=false;
+// S.dv 2 (10/12/2026): φόρτωση = δελτίο+ημερομηνία+τόνοι και ρήτρα ανά φόρτωση. Οι καταστάσεις που διαβάστηκαν πριν ξαναδιαβάζονται
+// μία φορά: σβήνουμε μόνο το «τις έχουμε δει» των Delivery_ και ζητάμε ξανά μήνα-μήνα (S.rf) από τον μήνα της παλιότερης.
+// Ως τότε μένουν τα παλιά στοιχεία· η πρώτη που ξανάρχεται αντικαθιστά την παλιά (D.re), δεν προστίθεται.
+if((S.dv||1)<2){const ks=Object.keys(S.dlv);
+  if(ks.length){let m0="";for(const k of ks){const D=S.dlv[k];D.re=1;const d=(D.trips[0]||{}).d||D.e||"";if(d&&(!m0||d<m0))m0=d}
+    for(const n of Object.keys(S.dlvSeen))if(/^Delivery_/i.test(n))delete S.dlvSeen[n];
+    if(m0){S.rf=m0.slice(0,7);S.rfReq=""}}
+  S.dv=2;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const PDFJS="https://manosvard.github.io/titanpay-ui/vendor/pdfjs-3.11.174/";
 let pdfjsP=null;
 function pdfjsLoad(){
@@ -464,6 +472,11 @@ function nearKey(O,base,d,ref){let b=null,bd=1e9;for(const k of [base,...Object.
   const r=ref(v);const n=r&&d?Math.abs(Date.parse(r)-Date.parse(d))/864e5:0;if(n<=YWIN&&n<bd){b=k;bd=n}}return b}
 // κλειδί για νέο στοιχείο: το κοντινό αν υπάρχει, αλλιώς «afm|ΤΠΥ» αν είναι ελεύθερο, αλλιώς «afm|ΤΠΥ|d»
 function newKey(O,base,d,ref){return nearKey(O,base,d,ref)||(O[base]?base+"|"+d:base)}
+// κλειδί φόρτωσης: δελτίο + ημερομηνία + τόνοι (το δρομολόγιο και η ρήτρα του έχουν ίδια και τα τρία)
+const dlvTK=z=>(z.doc||z.to)+"|"+z.d+"|"+z.q;
+// ρήτρα μέσα στη φόρτωση: με 2 γραμμές η μικρότερη είναι η ρήτρα· με >2 γραμμές δεν μαντεύουμε, σημάδι z.x (πορτοκαλί ⚠)
+function dlvRit(z){const L=z.L||[];delete z.r;delete z.rv;delete z.x;
+  if(L.length===2){const i=L[0][0]<=L[1][0]?0:1;z.r=Math.round(L[i][0]*100)/100;z.rv=Math.round(L[i][1]*100)/100}else if(L.length>2)z.x=L.length;return z}
 const dlvSig=tr=>tr.length+"|"+Math.round(tr.reduce((a,z)=>a+z.f,0)*100)+"|"+Math.round(tr.reduce((a,z)=>a+z.v,0)*100);
 // τι ζητάμε από το script: μόνο όσα δεν έχουμε ήδη
 const ymd=t=>t.getFullYear()+"/"+String(t.getMonth()+1).padStart(2,"0")+"/"+String(t.getDate()).padStart(2,"0");
@@ -514,18 +527,25 @@ async function impDlv(t){
       const p=await dlvParse(lib,u);
       const afm=/ΤΙΤΑΝ|TITAN/.test(p.co)?CO.T.afm:/ΙΝΤΕΡΜΠΕΤΟΝ|INTERBETON/.test(p.co)?CO.I.afm:"";
       if(afm&&p.tpy&&p.rows.length){
-        const T={};for(const x of p.rows){const k=x.doc||x.d+x.to;const z=T[k]=T[k]||{d:x.d,doc:x.doc,from:x.from,to:x.to,dest:x.dest,kind:x.kind,q:x.q,f:0,v:0};z.f+=x.fare;z.v+=x.vat}
-        const tr=Object.values(T).map(z=>({...z,f:Math.round(z.f*100)/100,v:Math.round(z.v*100)/100}));
+        // Μία φόρτωση = γραμμές με ίδιο δελτίο, ημερομηνία και τόνους (dlvTK). Από τα δρομολόγια 10/2025 η ΤΙΤΑΝ γράφει κάτω από
+        // κάθε φόρτωση 2η γραμμή με τη ρήτρα καυσίμου (ίδιο δελτίο/τόνοι, μικρότερο ποσό) → κρατάμε το σύνολο στο f/v και τη ρήτρα στο r/rv.
+        // Μόνο το δελτίο δεν φτάνει: ΤΠΥ 4553 (7/2026) έχει 4 μεταφορές από το πλοίο όλες με «GRBATCH01».
+        const T={};for(const x of p.rows){const k=dlvTK(x);const z=T[k]=T[k]||{d:x.d,doc:x.doc,from:x.from,to:x.to,dest:x.dest,kind:x.kind,q:x.q,f:0,v:0,L:[]};z.f+=x.fare;z.v+=x.vat;z.L.push([x.fare,x.vat])}
+        const tr=Object.values(T).map(z=>dlvRit({...z,f:Math.round(z.f*100)/100,v:Math.round(z.v*100)/100}));
         const nm=f.name.match(/^Delivery_(\d+)(?:_([0-9a-f]+))?\.pdf$/i)||[],e=new Date(f.date||(nm[2]&&idDay(nm[2]))||Date.now()).toISOString().slice(0,10),key=newKey(S.dlv,afm+"|"+p.tpy,e,dlvRef);
         let D=S.dlv[key];
         // η ίδια κατάσταση μπορεί να έρθει σε 2 email: σε κομμάτια (5100137854: 1.644,63 + 407,06) ή ξανά ολόκληρη (ΤΠΥ 4123, 7176, 10175, 10782).
         // Κάθε κομμάτι έχει «υπογραφή» (φορτώσεις|κόμιστρα|ΦΠΑ): ίδια υπογραφή = ξανασταλμένο, δεν προστίθεται δεύτερη φορά.
+        // παλιά ανάγνωση (πριν το S.dv 2): ξαναγράφεται ολόκληρη με την πρώτη κατάσταση που ξανάρχεται
+        if(D&&D.re){D.trips=[];D.parts={};delete D.re}
         if(D&&!D.parts)D.parts={v5:dlvSig(D.trips)};
         if(!D)D=S.dlv[key]={sap:nm[1]||"",e,truck:p.truck,tot:p.tot,parts:{},trips:[]};
         const sg=dlvSig(tr);
         if(!Object.values(D.parts).includes(sg)){
-          D.parts[nm[2]||"v5"]=sg;const M={};for(const z of D.trips)M[z.doc||z.d+z.to]={...z};
-          for(const z of tr){const k=z.doc||z.d+z.to;if(M[k]){M[k].f=Math.round((M[k].f+z.f)*100)/100;M[k].v=Math.round((M[k].v+z.v)*100)/100}else M[k]=z}
+          D.parts[nm[2]||"v5"]=sg;const M={};for(const z of D.trips)M[dlvTK(z)]={...z};
+          // κομμάτι σε άλλο email: αν η φόρτωση και η ρήτρα της ήρθαν χωριστά, ενώνονται εδώ
+          for(const z of tr){const k=dlvTK(z),o=M[k];if(o){const L=[...(o.L||(o.r!=null?[[Math.round((o.f-o.r)*100)/100,Math.round((o.v-o.rv)*100)/100],[o.r,o.rv]]:[[o.f,o.v]])),...(z.L||[[z.f,z.v]])];M[k]=dlvRit({...o,f:Math.round((o.f+z.f)*100)/100,v:Math.round((o.v+z.v)*100)/100,L})}else M[k]=z}
+          for(const z of Object.values(M))delete z.L;
           D.trips=Object.values(M).sort((a,b)=>a.d.localeCompare(b.d));if(!D.truck)D.truck=p.truck;if(!D.sap)D.sap=nm[1]||"";
         }
         n++;
@@ -628,20 +648,43 @@ function dlvKind(D){const c={};for(const z of D.trips)c[z.kind]=(c[z.kind]||0)+1
 function dlvLine(x){const D=dlvOf(x);if(!D)return"";const s=dlvSum(D);return '<br><span class="mut">'+s.n+' φορτώσεις · '+t1(s.q)+' τόνοι · '+s.per+'</span>'}
 function dlvBtn(x){const D=dlvOf(x);if(!D)return"";const n=D.trips.length,o=dlvOpen===x.id;return '<div class="opb" onclick="dlvT(\''+x.id+'\')"><span>'+(o?'Κλείσιμο':'📦 Δες τις '+n+' φορτώσεις')+'</span><span class="opa">'+(o?'⌃':'›')+'</span></div>'}
 function dlvBox(x){
-  const D=dlvOf(x),s=dlvSum(D),fare=D.trips.reduce((a,z)=>a+z.f,0),vat=D.trips.reduce((a,z)=>a+z.v,0),ok=Math.abs(fare+vat-x.g)<=DTOL,np=dlvParts(D);
+  const D=dlvOf(x),s=dlvSum(D),rit=dlvRitSum(D),nx=D.trips.filter(z=>z.x).length,fare=D.trips.reduce((a,z)=>a+z.f,0),vat=D.trips.reduce((a,z)=>a+z.v,0),ok=Math.abs(fare+vat-x.g)<=DTOL,np=dlvParts(D);
   let h='<div style="background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin:4px 0 8px;font-size:14px;cursor:default" onclick="event.stopPropagation()">'
+   +(nx?'<div class="wr" style="margin-bottom:6px">⚠ '+(nx===1?'Μία φόρτωση έχει':nx+' φορτώσεις έχουν')+' περισσότερες από 2 γραμμές με ίδιο δελτίο, ημερομηνία και τόνους. Έλεγξέ τες στο PDF.</div>':'')
    +'<div class="mut">Φορτηγό '+esc(D.truck)+' · '+fd(s.a)+' έως '+fd(s.b)+(np>1?' · από '+np+' email':'')+'</div>'
    +'<div class="ln"><span>Φορτώσεις</span><b>'+s.n+'</b></div><div class="ln"><span>Τόνοι '+esc(dlvKind(D).toLowerCase())+'</span><b>'+t1(s.q)+'</b></div>'
-   +'<div class="ln"><span>Κόμιστρα</span><span>'+eur(fare)+'</span></div><div class="ln"><span>ΦΠΑ</span><span>'+eur(vat)+'</span></div><div class="ln"><b>Σύνολο</b><b>'+eur(fare+vat)+'</b></div>'
+   +(rit?'<div class="ln"><span>Κόμιστρα δρομολογίων</span><span>'+eur(fare-rit)+'</span></div><div class="ln" style="color:var(--wr)"><span>⛽ Ρήτρα καυσίμου</span><span>'+eur(rit)+'</span></div><div class="ln"><span>Κόμιστρα σύνολο</span><span>'+eur(fare)+'</span></div>'
+     :'<div class="ln"><span>Κόμιστρα</span><span>'+eur(fare)+'</span></div>')+'<div class="ln"><span>ΦΠΑ</span><span>'+eur(vat)+'</span></div><div class="ln"><b>Σύνολο</b><b>'+eur(fare+vat)+'</b></div>'
    +(ok?'<div class="mut">✓ Ίδιο ποσό με το τιμολόγιο στο myDATA'+(Math.abs(fare+vat-x.g)>=0.005?' (διαφορά στρογγυλοποίησης '+eur(Math.abs(fare+vat-x.g))+')':'')+'</div>':'<div class="wr">⚠ Διαφέρει από το τιμολόγιο στο myDATA ('+eur(x.g)+')</div>');
   const G={};for(const z of D.trips){const k=plc(z.to);const g=G[k]=G[k]||{n:0,q:0,f:0,dest:plc(z.dest)};g.n++;g.q+=z.q;g.f+=z.f}
   h+='<div class="mut" style="margin-top:10px;font-weight:600">Ανά πελάτη</div>';
   for(const [k,g] of Object.entries(G).sort((a,b)=>b[1].f-a[1].f))h+='<div class="ln" style="border-top:1px solid var(--bd)"><span>'+k+'<br><span class="mut">'+g.dest+' · '+g.n+' φορτ. · '+t1(g.q)+' τ</span></span><span>'+eur(g.f)+'</span></div>';
   h+='<div class="mut" style="margin-top:10px;font-weight:600">Φορτώσεις</div>';
   const L=dlvAllOpen?D.trips:D.trips.slice(0,6);
-  for(const z of L)h+='<div class="ln" style="border-top:1px solid var(--bd)"><span>'+fd(z.d).slice(0,5)+' · '+plc(z.to)+'<br><span class="mut">'+plc(z.from)+' → '+plc(z.dest)+' · '+t1(z.q)+' τ</span></span><span>'+eur(z.f)+'</span></div>';
+  // ιδέα Α (επιλογή Manos 10/12/2026): κόμιστρο και από κάτω «+ ρήτρα»
+  for(const z of L)h+='<div class="ln" style="border-top:1px solid var(--bd)"><span>'+fd(z.d).slice(0,5)+' · '+plc(z.to)+'<br><span class="mut">'+plc(z.from)+' → '+plc(z.dest)+' · '+t1(z.q)+' τ</span>'+(z.x?'<br><span class="wr">⚠ '+z.x+' γραμμές</span>':'')+'</span>'
+    +(z.r?'<span style="text-align:right">'+eur(z.f-z.r)+'<br><span style="color:var(--wr);font-size:13px">+ ρήτρα '+eur(z.r)+'</span></span>':'<span>'+eur(z.f)+'</span>')+'</div>';
   if(D.trips.length>6)h+='<button class="sec" style="margin-top:8px;padding:10px;font-size:14px" onclick="event.stopPropagation();dlvAll()">'+(dlvAllOpen?'Λιγότερες':'Όλες οι '+D.trips.length+' φορτώσεις ›')+'</button>';
   return h+'</div>';
+}
+// ---- Ρήτρα καυσίμου μέσα στις καταστάσεις (ιδέα Γ, επιλογή Manos 10/12/2026) ----
+// Από τα δρομολόγια 10/2025 η ΤΙΤΑΝ δεν στέλνει χωριστό τιμολόγιο ρήτρας: τη γράφει σε 2η γραμμή κάτω από κάθε φόρτωση (z.r, βλ. dlvRit).
+const dlvRitSum=D=>Math.round(D.trips.reduce((a,z)=>a+(z.r||0),0)*100)/100;
+function ritCard(g){
+  const Ds=g.items.map(it=>it.k==="inc"&&dlvOf(it.x)).filter(Boolean);let r=0,f=0;const P={};
+  for(const D of Ds)for(const z of D.trips){f+=z.f;if(!z.r)continue;r+=z.r;const k=plc(z.dest);const p=P[k]=P[k]||{n:0,r:0,f:0};p.n++;p.r+=z.r;p.f+=z.f-z.r}
+  if(r<0.005)return"";
+  // μήνας δρομολογίων: της τελευταίας φόρτωσης κάθε κατάστασης
+  const M={};for(const [k,D] of Object.entries(S.dlv)){if(k.split("|")[0]!==CO[tab].afm||!D.trips.length)continue;const m=D.trips[D.trips.length-1].d.slice(0,7);M[m]=(M[m]||0)+dlvRitSum(D)}
+  const tms=[...new Set(Ds.map(D=>D.trips.length?D.trips[D.trips.length-1].d.slice(0,7):""))].filter(Boolean).sort(),tm=tms[tms.length-1];
+  const ks=[];if(tm){let k=tm;for(let i=0;i<12;i++){ks.unshift(k);k=mAdd(k,-1)}}const mx=Math.max(...ks.map(k=>M[k]||0),0.01);
+  let h='<div class="card"><b>⛽ Ρήτρα καυσίμου · δρομολόγια '+tms.map(m=>MN[+m.slice(5)-1]).join(', ')+'</b><div style="font-size:30px;font-weight:700;margin:6px 0;color:var(--wr)">'+eur(r)+'</div>'
+   +'<div class="mut">'+(f-r>0?(r/(f-r)*100).toLocaleString("el-GR",{maximumFractionDigits:1})+'% πάνω στα κόμιστρα · ':'')+'μέσα στην κατάσταση παραδόσεων, χωρίς ΦΠΑ</div>'
+   +'<div class="mut" style="margin-top:10px;font-weight:600">Ανά προορισμό (ανά φόρτωση)</div>';
+  for(const [k,p] of Object.entries(P).sort((a,b)=>b[1].r-a[1].r))h+='<div class="ln" style="border-top:1px solid var(--bd)"><span>'+k+'<br><span class="mut">'+p.n+' φορτ. · κόμιστρο '+eur(p.f/p.n)+'</span></span><span style="text-align:right">'+eur(p.r/p.n)+'<br><span class="mut">σύνολο '+eur(p.r)+'</span></span></div>';
+  h+='<div class="mut" style="margin-top:10px;font-weight:600">Ρήτρα ανά μήνα δρομολογίων ('+ks[0].slice(5)+'/'+ks[0].slice(0,4)+' – '+tm.slice(5)+'/'+tm.slice(0,4)+')</div><div style="display:flex;align-items:flex-end;gap:2px;height:90px;margin-top:6px">';
+  for(const k of ks){const v=M[k]||0;h+='<div style="flex:1;min-width:0;text-align:center"><div title="'+eur(v)+'" style="height:'+(v?Math.max(2,Math.round(v/mx*70)):0)+'px;background:var(--wr);opacity:'+(k===tm?1:.35)+';border-radius:3px"></div><div class="mut" style="font-size:10px">'+(+k.slice(5))+'</div></div>'}
+  return h+'</div></div>';
 }
 // ---- Κόστος καυσίμου ανά τόνο ανά μήνα (μόνο TITAN). Ανά διαδρομή: όταν έρθουν χιλιόμετρα από τη RIO ----
 // ανεφοδιασμοί μόνο για το TITAN: από την κάρτα ΕΚΟ (αλλιώς myDATA). Ποσά χωρίς ΦΠΑ. Στο InterPay όχι (απόφαση Manos 8/12: το myDATA του πατέρα δεν ξεχωρίζει φορτηγό από ΙΧ).
