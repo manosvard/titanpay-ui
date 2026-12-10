@@ -745,6 +745,10 @@ async function payParse(pdfjs,bytes){
   }
   return out;
 }
+// Καμιά φορά η ΤΙΤΑΝ γράφει τον κωδικό με λατινικά που μοιάζουν με ελληνικά (σημείωμα 30/11/2026: «TΠYM-8» με λατινικά T, Y, M).
+// Για να ταιριάζει με τον αριθμό και όχι μόνο με το ποσό, οι 2 πρώτες λέξεις γίνονται ελληνικά, μόνο αν τότε αρχίζουν με «ΤΠΥ».
+const LGR={A:"Α",B:"Β",E:"Ε",H:"Η",I:"Ι",K:"Κ",M:"Μ",N:"Ν",O:"Ο",P:"Ρ",T:"Τ",X:"Χ",Y:"Υ",Z:"Ζ"};
+const payR=r=>{const h=(r.match(/^\S+(?: \S+)?/)||[""])[0],g=h.replace(/[ABEHIKMNOPTXYZ]/g,c=>LGR[c]);return /^ΤΠΥ/.test(g)?g+r.slice(h.length):r};
 // ποια παραστατικά του myDATA βρέθηκαν σε σημείωμα πληρωμής: {id:{no,d}}. Πρώτα με τον αριθμό της κατάστασης, μετά με το ποσό.
 function payMatch(){
   const R={},U={},sap={};
@@ -757,10 +761,10 @@ function payMatch(){
   // (π.χ. ΤΠΥ 64,62 ασφάλιστρα, ΤΠΥΜ 173,60) και οι αριθμοί ΤΠΥΜ (ξεκινούν από 1 κάθε χρόνο) επαναλαμβάνονται
   const dd=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
   // ΤΠΥ με τον κωδικό τους («ΤΠΥ Θ04Ε0007263» = σειρά Θ04Ε, αα 7263· «ΤΠΥΜ-5» = δικό σου τιμολόγιο ΤΠΥΜ 5), ακόμα κι αν το ποσό διαφέρει
-  for(const [no,p] of P)p.ln.forEach((l,i)=>{if(U[no+"#"+i])return;const m=l.r.match(/^ΤΠΥ (\S+?)(\d{7})\b/)||l.r.match(/^(ΤΠΥΜ)-(\d+)\b/);if(!m)return;
+  for(const [no,p] of P)p.ln.forEach((l,i)=>{if(U[no+"#"+i])return;const r=payR(l.r),m=r.match(/^ΤΠΥ (\S+?)(\d{7})\b/)||r.match(/^(ΤΠΥΜ)-(\d+)\b/);if(!m)return;
     const e=I.find(([id,x])=>!R[id]&&(x.iss===p.afm||x.cp===p.afm)&&x.series===m[1]&&+x.aa===+m[2]&&dd(x.d,l.d)<=10);if(e){R[e[0]]={no,d:p.d,a:l.a};U[no+"#"+i]=1}});
   // τα υπόλοιπα με ποσό, πρόσημο και ημερομηνία (όχι ΕΚΟ, όχι ΤΠΥ)
-  for(const [no,p] of P)p.ln.forEach((l,i)=>{if(U[no+"#"+i]||/^(EKO|ΤΠΥ)/i.test(l.r))return;
+  for(const [no,p] of P)p.ln.forEach((l,i)=>{if(U[no+"#"+i]||/^(EKO|ΤΠΥ)/i.test(l.r))return; // κωδικός με λατινικά που δεν βρέθηκε πιο πάνω: ψάχνεται και με το ποσό, όπως πριν
     const e=I.find(([id,x])=>!R[id]&&(x.iss===p.afm||x.cp===p.afm)&&dd(x.d,l.d)<=3&&(l.a<0)===neg(x,p.afm)&&Math.abs(Math.abs(l.a)-x.g)<0.02);
     if(e){R[e[0]]={no,d:p.d,a:l.a};U[no+"#"+i]=1}});
   return {R,U};
