@@ -1,11 +1,11 @@
 {
   "android": {
-    "code": 15,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-15.apk",
-    "notes": "Νέο εικονίδιο: ο τράκτορας με επικαθήμενη ανατροπή «inter»."
+    "code": 16,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-16.apk",
+    "notes": "Ρυθμίσεις → Εμφάνιση: Σκούρο, Φωτεινό ή Σύστημα (όπως το κινητό)."
   },
   "ios": {
-    "build": 41,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-41.ipa"
+    "build": 42,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-42.ipa"
   }
 }
