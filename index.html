@@ -221,7 +221,11 @@ function ekoCard(){
 let eF="",eT="",eInit=false;
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const tmFmt=new Intl.DateTimeFormat("el-GR",{timeZone:"Europe/Athens",hour:"2-digit",minute:"2-digit",hour12:false});
-function eSet(){eF=$("eF").value;eT=$("eT").value;render()}
+// iPhone: η ροδέλα αλλάζει την ημερομηνία πριν από το Done (change). Ανανεώνεται μόνο η λίστα, όχι τα «Από/Μέχρι»,
+// για να μην κλείνει το παράθυρο. Όσο είναι ανοιχτό, και η αυτόματη ενημέρωση περιμένει (ePend) ώσπου να κλείσει.
+let ePend=false;
+function eSet(){eF=$("eF").value;eT=$("eT").value;const b=$("eL");if(b)b.innerHTML=txBody();else render()}
+function eBlur(){if(ePend){ePend=false;setTimeout(()=>{const a=document.activeElement;if(tab==="E"&&!(a&&(a.id==="eF"||a.id==="eT")))render()},0)}}
 function ePre(k){
   const td=today(),y=+td.slice(0,4),m=+td.slice(5,7),p=n=>String(n).padStart(2,"0");
   const dim=(yy,mm)=>new Date(yy,mm,0).getDate();
@@ -234,25 +238,30 @@ function ePre(k){
 function txCard(){
   const all=(S.ekoTx||[]).slice().sort((a,b)=>new Date(b.d)-new Date(a.d));
   if(!all.length)return'<div class="card mut">Δεν υπάρχουν συναλλαγές. Πάτα ανανέωση.</div>';
+  const chip=(k,t)=>'<button class="sec" style="padding:6px 10px;font-size:13px;margin:0;width:auto;flex:1 1 auto" onclick="ePre(\''+k+'\')">'+t+'</button>';
+  return'<div class="card"><b>Συναλλαγές</b>'
+   +'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:10px">'
+   +'<label class="mut" style="font-size:12px">Από<input type="date" id="eF" value="'+eF+'" onchange="eSet()" onblur="eBlur()"></label>'
+   +'<label class="mut" style="font-size:12px">Μέχρι<input type="date" id="eT" value="'+eT+'" onchange="eSet()" onblur="eBlur()"></label></div>'
+   +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">'+chip("m","Αυτός ο μήνας")+chip("p","Προηγ. μήνας")+chip("3","3 μήνες")+chip("a","Όλα")+'</div>'
+   +'<div id="eL">'+txBody()+'</div></div>';
+}
+function txBody(){
+  const all=(S.ekoTx||[]).slice().sort((a,b)=>new Date(b.d)-new Date(a.d));
   const list=all.filter(x=>{const d=athD(x.d);return(!eF||d>=eF)&&(!eT||d<=eT)});
   let v=0,q=0;for(const x of list){v+=x.v;q+=x.q}
   const p3=n=>n.toLocaleString("el-GR",{minimumFractionDigits:3,maximumFractionDigits:3});
-  const chip=(k,t)=>'<button class="sec" style="padding:6px 10px;font-size:13px;margin:0;width:auto;flex:1 1 auto" onclick="ePre(\''+k+'\')">'+t+'</button>';
-  let h='<div class="card"><b>Συναλλαγές</b>'
-   +'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:10px">'
-   +'<label class="mut" style="font-size:12px">Από<input type="date" id="eF" value="'+eF+'" onchange="eSet()"></label>'
-   +'<label class="mut" style="font-size:12px">Μέχρι<input type="date" id="eT" value="'+eT+'" onchange="eSet()"></label></div>'
-   +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">'+chip("m","Αυτός ο μήνας")+chip("p","Προηγ. μήνας")+chip("3","3 μήνες")+chip("a","Όλα")+'</div>'
-   +'<div class="ln" style="margin-top:12px"><span><b>Σύνολο ('+list.length+')</b></span><span><b>'+eur(v)+'</b> · '+lt(q)+'</span></div>';
+  let h='<div class="ln" style="margin-top:12px"><span><b>Σύνολο ('+list.length+')</b></span><span><b>'+eur(v)+'</b> · '+lt(q)+'</span></div>';
   if(q>0)h+='<div class="mut" style="font-size:12px;margin-bottom:4px">Μέση τιμή '+p3(v/q)+' €/lt με ΦΠΑ</div>';
-  if(!list.length)return h+'<div class="mut" style="margin-top:10px">Καμία συναλλαγή στο διάστημα.</div></div>';
+  if(!list.length)return h+'<div class="mut" style="margin-top:10px">Καμία συναλλαγή στο διάστημα.</div>';
   for(const x of list){
     const d=athD(x.d);
     h+='<div class="ln" style="align-items:flex-start;gap:10px"><span style="min-width:0"><b>'+esc(x.loc||"—")+'</b><br><span class="mut" style="font-size:12px">'+fd(d)+' · '+tmFmt.format(new Date(x.d))+' · '+x.q.toLocaleString("el-GR",{maximumFractionDigits:2})+' lt'+(x.q>0?' · '+p3(x.v/x.q)+' €/lt':'')+'</span></span><span style="white-space:nowrap"><b>'+eur(x.v)+'</b></span></div>';
   }
-  return h+'</div>';
+  return h;
 }
 function renderE(){
+  {const a=document.activeElement;if(a&&(a.id==="eF"||a.id==="eT")&&$("eL")){ePend=true;return}}
   document.querySelector(".nav").style.display="none";
   if(!eInit){eInit=true;eF=today().slice(0,7)+"-01";eT=today()}
   $("main").innerHTML=ekoCard()+cheapCard()+txCard();
