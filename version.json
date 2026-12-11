@@ -1,11 +1,11 @@
 {
   "android": {
-    "code": 21,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-android-21.apk",
-    "notes": "Tacho: σύνδεση με RIO μέσω partner integration (νέο πεδίο Integration ID στις ρυθμίσεις)."
+    "code": 22,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-android-22.apk",
+    "notes": "Κάρτα ΕΚΟ: σωστά τελευταία ψηφία κάρτας και κενό κάτω από το μήνυμα."
   },
   "ios": {
-    "build": 47,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-47.ipa"
+    "build": 48,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-48.ipa"
   }
 }
