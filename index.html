@@ -1308,7 +1308,7 @@ async function finish(){st.busy=true;upd();
   st.busy=false;
   if(!r.ok){upd();chk($o("obMc"),"bad","Δεν αποθηκεύτηκε");return}
   const b=$o("obCta").getBoundingClientRect(),rp=document.createElement("div");rp.className="ripple";rp.style.left=(b.left+b.width/2-10)+"px";rp.style.top=(b.top+b.height/2-10)+"px";OB.appendChild(rp);
-  PROF=prof;applyProf();
+  PROF=prof;tab=prof.co==="I"?"I":"T";applyProf();
   setTimeout(()=>{OB.classList.remove("vis");setTimeout(()=>{OB.classList.remove("show");rp.remove();nat("done",{},5000)},350)},650)}
 function setSw(k,v){const s=OB.querySelector('.sw[data-k="'+k+'"]');s.classList.toggle("on",!!v);st[k]=!!v}
 // ξεκινά (ή ξαναξεκινά από τις Ρυθμίσεις) την πρώτη ρύθμιση, γεμάτη με ό,τι υπάρχει ήδη
