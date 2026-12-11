@@ -1,8 +1,8 @@
 {
   "android": {
-    "code": 20,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-android-20.apk",
-    "notes": "Στην πρώτη ρύθμιση: αποσύνδεση Google και έλεγχος τι βρίσκεται στο Gmail."
+    "code": 21,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-android-21.apk",
+    "notes": "Tacho: σύνδεση με RIO μέσω partner integration (νέο πεδίο Integration ID στις ρυθμίσεις)."
   },
   "ios": {
     "build": 46,
