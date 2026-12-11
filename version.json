@@ -5,7 +5,7 @@
     "notes": "Tacho: σύνδεση με RIO μέσω partner integration (νέο πεδίο Integration ID στις ρυθμίσεις)."
   },
   "ios": {
-    "build": 46,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-46.ipa"
+    "build": 47,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-47.ipa"
   }
 }
