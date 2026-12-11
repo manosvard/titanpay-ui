@@ -67,7 +67,12 @@ body.ptra>*:not(h1):not(#ptr):not(script),body.ptra #ptr{transition:transform .2
 
 
 <script>
-const MODE=window.APP_MODE||"full",KEY=MODE==="inter"?"interpay_v1":"titan_v2",CO={T:{afm:"094014004",name:"TITAN",ic:"🚛",fuel:true},I:{afm:"094057796",name:"InterPay",ic:"🏗️",fuel:false},E:{afm:"",name:"ΕΚΟ",ic:"⛽",fuel:false},W:{afm:"",name:"Tacho",ic:"🕒",fuel:false}};let tab=MODE==="inter"?"I":"T";const curMap={T:null,I:null,E:null,W:null};
+// Μία εφαρμογή για όλους (11/12/2026): PROFILE = ό,τι διάλεξε ο χρήστης στην πρώτη ρύθμιση (το δίνει η εφαρμογή, NATIVE_V>=2).
+// Χωρίς PROFILE (παλιά builds, ή πριν τελειώσει η πρώτη ρύθμιση) όλα δουλεύουν όπως πριν, από το APP_MODE.
+let PROF=window.PROFILE||null;const NV=+(window.NATIVE_V||0);
+const MODE=window.APP_MODE||"full",KEY=MODE==="inter"?"interpay_v1":"titan_v2",CO={T:{afm:"094014004",name:"TITAN",ic:"🚛",fuel:true},I:{afm:"094057796",name:"InterPay",ic:"🏗️",fuel:false},E:{afm:"",name:"ΕΚΟ",ic:"⛽",fuel:false},W:{afm:"",name:"Tacho",ic:"🕒",fuel:false}};let tab=PROF?(PROF.co==="I"?"I":"T"):MODE==="inter"?"I":"T";
+const coTabs=()=>PROF?(PROF.co==="B"?["T","I"]:[PROF.co==="I"?"I":"T"]):MODE==="inter"?["I"]:["T","I"];
+const curMap={T:null,I:null,E:null,W:null};
 let S={inv:{},manual:{},excl:{},upd:""},cur=null;
 try{const r=JSON.parse(localStorage.getItem(KEY)||"null");if(r)S=Object.assign(S,r)}catch(e){}
 S.manual=S.manual||{};S.excl=S.excl||{};S.eko=S.eko||{};S.shift=S.shift||{};const CUT=20;
@@ -789,10 +794,14 @@ function payBadge(it,M,inPay,late,gp){const r=M.R[it.id];if(r){if(Math.abs(Math.
 // ---- Πιστώσεις τράπεζας (email «Piraeus Alerts», από το ίδιο Apps Script v4): «Μπήκε στην τράπεζα ✓» ανά σημείωμα ----
 // Η ΤΙΤΑΝ και η ΙΝΤΕΡΜΠΕΤΟΝ πληρώνουν πάντα στον εμπορικό λογαριασμό που λήγει σε 678 (Manos 9/12/2026).
 // Η τράπεζα γράφει στην αιτιολογία «ZP2025012449 TITAN»: ZP + έτος + τα 6 τελευταία ψηφία του αριθμού του σημειώματος (5400012449).
-const BANK_ACC="678",BANK_FROM="2026-12-09"; // από τότε είναι ενεργές οι ειδοποιήσεις: πριν από αυτό, σημείωμα χωρίς πίστωση δεν είναι πρόβλημα
+const BANK_ACC="678",BANK_FROM="2026-12-09";
+// Λογαριασμοί για τον έλεγχο τράπεζας: null = χωρίς έλεγχο, "*" = κάθε λογαριασμός Πειραιώς, αλλιώς τα 3 τελευταία ψηφία.
+// Μόνο η Πειραιώς διαβάζεται (ειδοποιήσεις IBankV2Email). Για άλλη τράπεζα ο έλεγχος μένει κλειστός (χωρίς ψεύτικες ειδοποιήσεις).
+function ACCS(){if(!PROF)return [BANK_ACC];const a=[];let any=false;for(const c of coTabs()){const b=(PROF.bank||{})[c];if(b&&b.b==="piraeus"){if(b.acc)a.push(b.acc);else any=true}}return any?"*":a.length?a:null}
+const accOk=acc=>{const A=ACCS();return A==="*"||!!(A&&A.includes(acc))}; // από τότε είναι ενεργές οι ειδοποιήσεις: πριν από αυτό, σημείωμα χωρίς πίστωση δεν είναι πρόβλημα
 const dDays=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
 function bankMatch(){
-  const R={},used={},C=Object.entries(S.bank||{}).filter(([,c])=>!c.acc||c.acc===BANK_ACC).sort((a,b)=>a[1].d.localeCompare(b[1].d));
+  const R={},used={},C=Object.entries(S.bank||{}).filter(([,c])=>!c.acc||accOk(c.acc)).sort((a,b)=>a[1].d.localeCompare(b[1].d));
   const P=Object.entries(S.pay).sort((a,b)=>a[1].d.localeCompare(b[1].d)),zp=c=>(c.r.match(/ZP\d{4}(\d{6})/)||[])[1],same=(c,p)=>Math.abs(c.a-p.tot)<0.01;
   const pass=f=>{for(const [no,p] of P){if(R[no])continue;const e=C.find(([id,c])=>!used[id]&&f(c,p,no));if(e){used[e[0]]=1;R[no]={...e[1],id:e[0]}}}};
   pass((c,p,no)=>zp(c)===no.slice(-6)&&same(c,p));                                             // 1) αριθμός σημειώματος + ποσό
@@ -803,9 +812,9 @@ function bankMatch(){
 // κρατάμε μόνο πιστώσεις που μοιάζουν με ΤΙΤΑΝ/ΙΝΤΕΡΜΠΕΤΟΝ ή ταιριάζουν σε σημείωμα· οι άλλες σβήνονται μετά από 15 μέρες
 // (και πιστώσεις σε άλλο λογαριασμό αμέσως). Επιλογή Manos 9/12: το InterPay του πατέρα του κρατά μόνο τα απαραίτητα.
 function bankPrune(){const B=bankMatch(),u={};for(const c of Object.values(B))u[c.id]=1;
-  for(const [id,c] of Object.entries(S.bank))if(c.acc&&c.acc!==BANK_ACC||!u[id]&&!/ZP\d|TIT|TSIMENT|INTER|ΤΙΤΑΝ|ΙΝΤΕΡ/i.test(c.r)&&dDays(c.d,today())>15)delete S.bank[id]}
+  for(const [id,c] of Object.entries(S.bank))if(c.acc&&!accOk(c.acc)||!u[id]&&!/ZP\d|TIT|TSIMENT|INTER|ΤΙΤΑΝ|ΙΝΤΕΡ/i.test(c.r)&&dDays(c.d,today())>15)delete S.bank[id]}
 // κατάσταση ενός σημειώματος: ok / amt (άλλο ποσό) / soon (η μέρα δεν ήρθε) / wait (έως 3 μέρες) / miss / null (δεν ελέγχεται)
-function bankSt(no,p,B){const c=B[no];if(c)return {k:Math.abs(c.a-p.tot)<0.01?"ok":"amt",c};
+function bankSt(no,p,B){if(!ACCS())return null;const c=B[no];if(c)return {k:Math.abs(c.a-p.tot)<0.01?"ok":"amt",c};
   if((S.gsv||1)<4||p.d<BANK_FROM)return null;const n=dDays(p.d,today());return {k:n<0?"soon":n<=3?"wait":"miss",n}}
 const bTm=c=>fd(c.d).slice(0,5)+(c.tm?' '+c.tm:'');
 function bankChip(pays,B){
@@ -815,7 +824,7 @@ function bankChip(pays,B){
   if(bad.length)return box('rgba(220,60,50,.12)','var(--bad)','<b>⚠ '+bad.map(x=>x.s.k==="amt"?'Στην τράπεζα μπήκαν '+eur(x.s.c.a)+' αντί '+eur(x.p.tot)+' ('+bTm(x.s.c)+')':'Δεν μπήκαν στην τράπεζα '+eur(x.p.tot)+' (σημείωμα '+fd(x.p.d).slice(0,5)+', '+x.s.n+' μέρες)').join('<br>')+'</b>');
   if(wt.length)return box('rgba(230,150,20,.12)','var(--wr)','<b>🏦 Δεν φάνηκε ακόμα στην τράπεζα</b> <span style="opacity:.8">'+wt.map(x=>eur(x.p.tot)+' · σημείωμα '+fd(x.p.d).slice(0,5)).join(', ')+'</span>');
   if(sn.length&&!ok.length)return box('var(--bg)','var(--mut)','🏦 Αναμένεται στην τράπεζα στις '+sn.map(x=>fd(x.p.d).slice(0,5)).join(' και '));
-  return box('rgba(10,125,79,.10)','var(--ac)','<b>🏦 '+(ok.length>1?'Μπήκαν':'Μπήκε')+' στην τράπεζα ✓</b> '+'<span style="white-space:nowrap">'+ok.map(x=>bTm(x.s.c)).join(' και ')+' · λογ. …'+BANK_ACC+'</span>');
+  return box('rgba(10,125,79,.10)','var(--ac)','<b>🏦 '+(ok.length>1?'Μπήκαν':'Μπήκε')+' στην τράπεζα ✓</b> '+'<span style="white-space:nowrap">'+ok.map(x=>bTm(x.s.c)).join(' και ')+' · λογ. …'+(ok[0].s.c.acc||BANK_ACC)+'</span>');
 }
 function bankLine(no,p,B){const s=bankSt(no,p,B);if(!s)return"";
   const ln=(col,t,r)=>'<div class="ln" style="border-top:1px dashed var(--bd);margin-top:4px;padding-top:6px;font-size:14px"><span style="color:'+col+';font-weight:600">'+t+'</span><span class="mut">'+r+'</span></div>';
@@ -869,7 +878,7 @@ function unpaidCard(G,M,own){
 function alerts(){
   const out={},keep=tab,add=(k,t,b,d)=>{if(!out[k])out[k]={k,t,b,d}};
   try{
-    for(const t of MODE==="inter"?["I"]:["T","I"]){
+    for(const t of coTabs()){
       tab=t;const nm=t==="T"?"ΤΙΤΑΝ":"ΙΝΤΕΡΜΠΕΤΟΝ",G=build(),M=payMatch(),own=payOwn(M),BK=bankMatch(),td=today();
       for(const pm of Object.keys(G).sort()){const g=G[pm];
         for(const it of g.items){if(it.k!=="inc"||isOwn(it.x))continue;const s=dlvSt(it.x);if(!s)continue;
@@ -957,7 +966,7 @@ async function gmailLocal(tok,q){
     }while(token&&!more);
   }
   const bank=[],info={found:0,read:0,credit:0,err:""};let tk="",nb=0;
-  do{
+  if(ACCS())do{
     const r=await gApi(tok,"messages?maxResults=100&q="+encodeURIComponent(GQ.B+when)+(tk?"&pageToken="+encodeURIComponent(tk):""));
     for(const msg of r.messages||[]){
       if(nb>=G_MAXB)break;
@@ -968,7 +977,7 @@ async function gmailLocal(tok,q){
         for(const pt of gFlat(m.payload)){if(!pt.body||pt.body.data==null)continue;
           if(!html&&/text\/html/i.test(pt.mimeType||""))html=gText(pt.body.data);if(!txt&&/text\/plain/i.test(pt.mimeType||""))txt=gText(pt.body.data)}
         info.read++;const c=gBankText(html||txt,Number(m.internalDate));
-        if(c&&c.acc===G_ACC){c.id=msg.id;bank.push(c);info.credit++}
+        if(c&&(PROF?accOk(c.acc):c.acc===G_ACC)){c.id=msg.id;bank.push(c);info.credit++}
       }catch(e){if(String(e.message)==="auth")throw e;if(!info.err)info.err=String(e&&e.message||e).slice(0,120)}
     }
     tk=r.nextPageToken||"";
@@ -999,8 +1008,16 @@ $("next").onclick=()=>{const ms=months(build()),i=ms.indexOf(cur);if(i<ms.length
 function setTab(t){curMap[tab]=cur;tab=t;cur=curMap[t]||null;$("ttl").textContent=CO[t].name;{const e=t==="E"||t==="W";$("lg").style.display=e?"none":"block";$("em").style.display=e?"block":"none";$("em").textContent=e?CO[t].ic:""}$("tT").className=t==="T"?"":"sec";$("tI").className=t==="I"?"":"sec";$("tE").className=t==="E"?"":"sec";$("tW").className=t==="W"?"":"sec";render()}
 $("tT").onclick=()=>setTab("T");$("tI").onclick=()=>setTab("I");$("tE").onclick=()=>setTab("E");$("tW").onclick=()=>setTab("W");
 function imp(xml){try{const n=parse(xml);cur=null;curMap.T=null;curMap.I=null;render();return n}catch(e){return -1}}
-if(MODE==="inter"){document.documentElement.classList.add("inter");$("tT").style.display="none";$("tE").style.display="none";$("ttl").textContent=CO.I.name;document.title="InterPay";$("tI").className="";$("tW").className="sec"}else{$("tI").className="sec"}
-render();
+function applyProf(){
+  if(!PROF){if(MODE==="inter"){document.documentElement.classList.add("inter");$("tT").style.display="none";$("tE").style.display="none";$("ttl").textContent=CO.I.name;document.title="InterPay";$("tI").className="";$("tW").className="sec"}else{$("tI").className="sec"}render();return}
+  const sh={T:PROF.co!=="I",I:PROF.co!=="T",E:PROF.fuel==="eko",W:!!PROF.rio};
+  CO.T.name="ΤΙΤΑΝ";CO.I.name="ΙΝΤΕΡΜΠΕΤΟΝ";$("tT").textContent="ΤΙΤΑΝ";$("tI").textContent="ΙΝΤΕΡ";document.title="TITAN";
+  for(const t of ["T","I","E","W"])$("t"+t).style.display=sh[t]?"":"none";
+  document.documentElement.classList.toggle("inter",!!PROF.big);
+  if(!sh[tab])tab=["T","I","E","W"].find(t=>sh[t])||"T";
+  setTab(tab);
+}
+applyProf();
 </script>
 <div id="st" style="text-align:center;font-size:11px;color:var(--mut,#8b95a5);margin-top:18px"></div>
 <script>function setStatus(t){document.getElementById("st").textContent=t}</script>
@@ -1064,5 +1081,256 @@ function end(){if(y0===null)return;y0=null;if(!pull)return;pull=false;if(Math.mi
 document.addEventListener("touchend",end,{passive:true});document.addEventListener("touchcancel",()=>{if(pull){y0=null;pull=false;reset()}},{passive:true});
 })();
 </script>
+<!-- ===== Πρώτη ρύθμιση (μία εφαρμογή για όλους, 11/12/2026) =====
+     Εμφανίζεται όταν η εφαρμογή το υποστηρίζει (NATIVE_V>=2) και δεν υπάρχει PROFILE, ή όταν η εφαρμογή καλεί obStart()
+     (Ρυθμίσεις → «Ξεκίνα πάλι τη ρύθμιση»). Μιλά με την εφαρμογή με postMessage({a:"ob",op,id,...}) και η απάντηση
+     έρχεται στο obCb(id,json). Τους κωδικούς τους κρατά μόνο η εφαρμογή (Keychain / κρυπτογραφημένα), όχι η σελίδα. -->
+<style>
+#ob{position:fixed;inset:0;z-index:50;background:var(--bg);color:var(--tx);display:none;justify-content:center;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.5;opacity:0;transition:opacity .35s}
+#ob.show{display:flex}#ob.vis{opacity:1}
+#ob *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+#ob .app{position:relative;width:100%;max-width:460px;height:100%;display:flex;flex-direction:column;padding:calc(var(--sat) + 12px) calc(var(--sar) + 20px) calc(var(--sab) + 16px) calc(var(--sal) + 20px)}
+#ob .top{display:flex;align-items:center;gap:12px;height:44px}
+#ob .back{width:44px;height:44px;border-radius:50%;border:0;background:var(--card);color:var(--tx);font-size:24px;line-height:1;cursor:pointer;transition:opacity .3s,transform .3s;padding:0}
+#ob .back.hide{opacity:0;pointer-events:none;transform:scale(.6)}
+#ob .bar{flex:1;height:6px;border-radius:3px;background:var(--bd);overflow:hidden}#ob .bar i{display:block;height:100%;width:0;background:#0D8C5C;border-radius:3px;transition:width .6s cubic-bezier(.2,.9,.3,1)}
+#ob .cnt{font-size:13px;color:var(--mut);width:44px;text-align:right}
+#ob .stage{position:relative;flex:1;overflow:hidden;margin:8px -20px 0}
+#ob .step{position:absolute;inset:0;padding:14px 20px 10px;overflow-y:auto;opacity:0;transform:translateX(60px);pointer-events:none;transition:opacity .45s ease,transform .55s cubic-bezier(.2,.9,.3,1)}
+#ob .step.on{opacity:1;transform:none;pointer-events:auto}#ob .step.left{transform:translateX(-60px)}
+#ob .step.on>*{animation:obUp .6s cubic-bezier(.2,.9,.3,1) both}#ob .step.on>*:nth-child(2){animation-delay:.06s}#ob .step.on>*:nth-child(3){animation-delay:.12s}#ob .step.on>*:nth-child(4){animation-delay:.18s}#ob .step.on>*:nth-child(5){animation-delay:.24s}#ob .step.on>*:nth-child(6){animation-delay:.3s}
+@keyframes obUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+#ob .ico{width:64px;height:64px;border-radius:20px;background:rgba(13,140,92,.14);display:grid;place-items:center;margin:10px 0 18px}#ob .ico svg{width:34px;height:34px;stroke:#0D8C5C;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#ob h2{font-size:30px;line-height:1.1;margin:0 0 8px;font-weight:800;color:var(--tx)}
+#ob .lead{color:var(--mut);margin:0 0 20px;font-size:16px}
+#ob .opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border:2px solid transparent;border-radius:18px;padding:15px 16px;margin:0 0 12px;color:var(--tx);font:inherit;cursor:pointer;transition:border-color .25s,transform .2s,background .25s}
+#ob .opt:active{transform:scale(.98)}#ob .opt b{display:block;font-size:17px}#ob .opt small{color:var(--mut);font-size:14px;display:block}
+#ob .rd{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--bd);display:grid;place-items:center;transition:all .3s cubic-bezier(.3,1.6,.5,1)}
+#ob .opt.sel{border-color:#0D8C5C;background:rgba(13,140,92,.12)}#ob .opt.sel .rd{border-color:#0D8C5C;background:#0D8C5C}#ob .opt.sel .rd::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff;animation:obPop .35s cubic-bezier(.3,1.8,.5,1)}
+@keyframes obPop{from{transform:scale(0)}}
+#ob .bk{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}#ob .bk .opt{margin:0;padding:14px 12px;gap:10px}#ob .bk .opt b{font-size:16px}
+#ob .logo{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:12px;color:#fff}
+#ob .fld{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:0 14px;margin-bottom:10px;border:2px solid transparent;transition:border-color .25s}
+#ob .fld:focus-within{border-color:#0D8C5C}#ob .fld svg{flex:none;width:20px;height:20px;stroke:var(--mut);fill:none;stroke-width:2}
+#ob .fld input{flex:1;height:52px;border:0;background:none;color:var(--tx);font:inherit;font-size:16px;outline:none;padding:0}
+#ob .hint{font-size:14px;color:var(--mut);margin:4px 2px 14px}
+#ob .chk{display:flex;align-items:center;gap:10px;border-radius:14px;padding:12px 14px;font-weight:600;margin-top:8px;opacity:0;transform:translateY(8px);transition:all .4s;background:rgba(13,140,92,.12);color:#0D8C5C}
+#ob .chk.bad{background:rgba(192,57,43,.12);color:var(--bad)}#ob .chk.show{opacity:1;transform:none}
+#ob .spin{flex:none;width:20px;height:20px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:obSp .8s linear infinite}@keyframes obSp{to{transform:rotate(1turn)}}
+#ob .gbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:56px;border-radius:16px;border:1px solid var(--bd);background:#fff;color:#1f1f1f;font:600 17px -apple-system,system-ui,Roboto,sans-serif;cursor:pointer}
+#ob .warn{background:var(--card);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--mut);margin-top:12px}
+#ob .more{overflow:hidden;max-height:0;transition:max-height .5s cubic-bezier(.2,.9,.3,1)}#ob .more.open{max-height:460px}
+#ob .sw{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;cursor:pointer}
+#ob .sw b{display:block}#ob .sw small{color:var(--mut);font-size:14px}
+#ob .tg{flex:none;width:52px;height:32px;border-radius:16px;background:var(--bd);position:relative;transition:background .3s}#ob .tg::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
+#ob .sw.on .tg{background:#0D8C5C}#ob .sw.on .tg::after{transform:translateX(20px)}
+#ob .cta{height:58px;border:0;border-radius:18px;background:#0D8C5C;color:#fff;font:700 18px -apple-system,system-ui,Roboto,sans-serif;cursor:pointer;transition:opacity .3s,transform .15s;margin-top:10px;width:100%}
+#ob .cta:active{transform:scale(.98)}#ob .cta:disabled{opacity:.35}
+#ob .skip{background:none;border:0;color:var(--mut);font:500 15px -apple-system,system-ui,Roboto,sans-serif;height:40px;cursor:pointer;width:100%}
+#ob .hero{position:relative;height:300px;margin:0 -20px 8px;overflow:hidden;background:radial-gradient(ellipse at 50% 100%,rgba(13,140,92,.28),transparent 65%)}
+#ob .truck{position:absolute;left:50%;bottom:0;width:270px;margin-left:-135px;animation:obDrive 1.6s cubic-bezier(.15,.85,.3,1) both}
+@keyframes obDrive{from{transform:translateY(40px) scale(.35);opacity:0}to{transform:none;opacity:1}}
+#ob .beam{position:absolute;bottom:60px;width:130px;height:130px;border-radius:50%;background:radial-gradient(rgba(220,240,255,.45),transparent 70%);animation:obBeam 2.4s ease-in-out 1.4s infinite;opacity:0}
+@keyframes obBeam{0%,100%{opacity:.2}50%{opacity:1}}
+#ob .done{display:grid;place-items:center;margin:20px 0 18px}#ob .done svg{width:120px;height:120px}
+#ob .done circle{stroke:#0D8C5C;stroke-width:6;fill:none;stroke-dasharray:340;stroke-dashoffset:340}
+#ob .done path{stroke:#0D8C5C;stroke-width:8;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:90;stroke-dashoffset:90}
+#ob .step.on .done circle{animation:obDr .9s ease forwards}#ob .step.on .done path{animation:obDr .5s ease .8s forwards}
+@keyframes obDr{to{stroke-dashoffset:0}}
+#ob .tabs2{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px;justify-content:center}#ob .tabs2 span{padding:8px 14px;border-radius:12px;background:var(--card);font-weight:600;font-size:15px;animation:obUp .5s both}
+#ob .sum{background:var(--card);border-radius:16px;padding:6px 16px}#ob .sum div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--bd);font-size:15px}#ob .sum div:first-child{border:0}#ob .sum span{color:var(--mut)}
+#ob .ripple{position:fixed;width:20px;height:20px;border-radius:50%;background:#0D8C5C;pointer-events:none;animation:obRp .9s ease-out forwards;z-index:60}
+@keyframes obRp{to{transform:scale(120);opacity:0}}
+#ob button:focus-visible,#ob input:focus-visible{outline:3px solid #FF8C28;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#ob *,#ob *::before,#ob *::after{animation:none!important;transition:none!important}#ob .done circle,#ob .done path{stroke-dashoffset:0}}
+</style>
+<div id="ob" aria-modal="true" role="dialog"><div class="app">
+<div class="top"><button class="back hide" id="obBack" aria-label="Πίσω">‹</button><div class="bar"><i id="obBar"></i></div><div class="cnt" id="obCnt"></div></div>
+<div class="stage">
+
+<section class="step">
+<div class="hero"><div class="beam" style="left:calc(50% - 125px)"></div><div class="beam" style="left:calc(50% - 5px)"></div>
+<svg class="truck" viewBox="100 100 824 830" aria-hidden="true"><defs><linearGradient id="obkbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#13A36D"/><stop offset="1" stop-color="#075E3E"/></linearGradient><linearGradient id="obkcab" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#B9BEC6"/><stop offset=".12" stop-color="#F2F3F5"/><stop offset=".5" stop-color="#FFFFFF"/><stop offset=".88" stop-color="#F2F3F5"/><stop offset="1" stop-color="#B9BEC6"/></linearGradient><linearGradient id="obkglass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3B4656"/><stop offset=".55" stop-color="#1A212B"/><stop offset="1" stop-color="#10151C"/></linearGradient><linearGradient id="obkchrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".45" stop-color="#C9CFD7"/><stop offset=".55" stop-color="#8A929D"/><stop offset="1" stop-color="#E6EAEF"/></linearGradient><linearGradient id="obkgrey" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5A616B"/><stop offset="1" stop-color="#2E333A"/></linearGradient><linearGradient id="obkblk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23272E"/><stop offset="1" stop-color="#0C0E11"/></linearGradient><radialGradient id="obkled" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#CFE6FF"/></radialGradient></defs><ellipse cx="512" cy="912" rx="400" ry="28" fill="#000" opacity=".45"/><rect x="236" y="770" width="118" height="140" rx="22" fill="#08090B"/><rect x="670" y="770" width="118" height="140" rx="22" fill="#08090B"/><rect x="252" y="790" width="86" height="8" rx="4" fill="#22262C"/><rect x="686" y="790" width="86" height="8" rx="4" fill="#22262C"/><g fill="url(#obkblk)"><path d="M232 250 L176 262 L176 276 L232 270Z"/><path d="M792 250 L848 262 L848 276 L792 270Z"/><rect x="128" y="236" width="70" height="196" rx="16"/><rect x="826" y="236" width="70" height="196" rx="16"/><rect x="138" y="446" width="56" height="64" rx="12"/><rect x="830" y="446" width="56" height="64" rx="12"/></g><rect x="140" y="250" width="46" height="168" rx="8" fill="#6D7886"/><rect x="838" y="250" width="46" height="168" rx="8" fill="#6D7886"/><path d="M140 258 L186 258 L186 300 L140 340Z" fill="#fff" opacity=".18"/><path d="M838 258 L884 258 L884 300 L838 340Z" fill="#fff" opacity=".18"/><path d="M172 432 V446 M852 432 V446" stroke="#111" stroke-width="8"/><path d="M262 178 Q266 140 322 136 H702 Q758 140 762 178 L796 640 Q796 660 776 664 H248 Q228 660 228 640 Z" fill="url(#obkcab)"/><path d="M262 230 L240 640 M762 230 L784 640" stroke="#B9BEC6" stroke-width="3" opacity=".7"/><g fill="url(#obkblk)"><rect x="196" y="680" width="40" height="150" rx="8"/><rect x="788" y="680" width="40" height="150" rx="8"/></g><g fill="#3A4048"><rect x="194" y="720" width="44" height="8" rx="3"/><rect x="194" y="770" width="44" height="8" rx="3"/><rect x="786" y="720" width="44" height="8" rx="3"/><rect x="786" y="770" width="44" height="8" rx="3"/></g><path d="M232 230 L222 236 L214 600 L232 640Z M792 230 L802 236 L810 600 L792 640Z" fill="#15181D"/><path d="M268 166 Q274 142 324 140 H700 Q750 142 756 166 L764 210 H260Z" fill="url(#obkblk)"/><rect x="340" y="148" width="30" height="11" rx="6" fill="#FFC85A"/><rect x="420" y="148" width="30" height="11" rx="6" fill="#FFC85A"/><rect x="570" y="148" width="30" height="11" rx="6" fill="#FFC85A"/><rect x="650" y="148" width="30" height="11" rx="6" fill="#FFC85A"/><path d="M262 216 H762 L756 452 Q754 466 738 466 H286 Q270 466 268 452 Z" fill="#0E1116"/><path d="M270 224 H754 L746 446 Q744 456 732 456 H292 Q280 456 278 446 Z" fill="url(#obkglass)"/><path d="M292 232 H470 L330 448 H292 Z" fill="#fff" opacity=".09"/><path d="M500 232 H560 L430 448 H380Z" fill="#fff" opacity=".05"/><rect x="300" y="372" width="160" height="14" rx="7" fill="#0A0D12" opacity=".8"/><circle cx="390" cy="410" r="34" fill="none" stroke="#0A0D12" stroke-width="10" opacity=".8"/><path d="M330 458 L470 400 M560 458 L700 400" stroke="#07080A" stroke-width="9" stroke-linecap="round"/><rect x="268" y="470" width="488" height="18" rx="6" fill="#B9BEC6" opacity=".55"/><path d="M282 500 H742 L728 616 Q726 626 714 626 H310 Q298 626 296 616Z" fill="url(#obkblk)"/><rect x="300" y="508" width="424" height="9" rx="4" fill="#2E343C"/><rect x="302" y="526" width="420" height="9" rx="4" fill="#2E343C"/><rect x="304" y="580" width="416" height="9" rx="4" fill="#2E343C"/><rect x="306" y="598" width="412" height="9" rx="4" fill="#2E343C"/><path d="M290 548 H734 L730 570 H294Z" fill="url(#obkchrome)"/><circle cx="512" cy="559" r="34" fill="url(#obkchrome)" stroke="#7A828D" stroke-width="3"/><circle cx="512" cy="559" r="24" fill="#1B1F25"/><path d="M500 559 L512 545 L524 559 L512 573Z" fill="url(#obkchrome)"/><rect x="296" y="632" width="432" height="20" rx="8" fill="#B9BEC6" opacity=".35"/><path d="M372 660 H652 L640 736 H384Z" fill="url(#obkblk)"/><rect x="384" y="672" width="256" height="8" rx="4" fill="#2E343C"/><rect x="387" y="690" width="250" height="8" rx="4" fill="#2E343C"/><rect x="390" y="708" width="244" height="8" rx="4" fill="#2E343C"/><rect x="393" y="724" width="238" height="8" rx="4" fill="#2E343C"/><path d="M226 650 H372 L384 736 H640 L652 650 H798 L806 780 Q806 800 786 800 H238 Q218 800 218 780Z" fill="url(#obkgrey)"/><path d="M238 664 H356 L366 714 Q300 722 240 708Z" fill="#0F1216" stroke="#9AA3AE" stroke-width="3"/><path d="M786 664 H668 L658 714 Q724 722 784 708Z" fill="#0F1216" stroke="#9AA3AE" stroke-width="3"/><circle cx="276" cy="688" r="16" fill="#D9E3EE"/><circle cx="318" cy="690" r="16" fill="#D9E3EE"/><circle cx="748" cy="688" r="16" fill="#D9E3EE"/><circle cx="706" cy="690" r="16" fill="#D9E3EE"/><path d="M246 704 Q300 712 360 706" stroke="url(#obkled)" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M778 704 Q724 712 664 706" stroke="url(#obkled)" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="250" y="742" width="56" height="22" rx="10" fill="#0F1216"/><rect x="718" y="742" width="56" height="22" rx="10" fill="#0F1216"/><rect x="438" y="748" width="148" height="34" rx="5" fill="#F3F4F6" stroke="#111" stroke-width="2"/><rect x="438" y="748" width="20" height="34" rx="4" fill="#1F4FB5"/><rect x="236" y="812" width="0" height="0"/><text x="512" y="188" text-anchor="middle" dominant-baseline="central" font-family="Liberation Sans,Arial" font-weight="700" font-size="46" fill="#FFFFFF" letter-spacing="6">TITAN</text><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo5OWIwMGNiOS1kNDBiLTQ5MDItOWZmOS1hNjk4NTQ3ZmExZTAAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaLRVW7X9nnuQZUhPniGepH8AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDphMmQzMzdlOS01MDlhLTQ1OTUtOWQ3YS05MWZiMmIzNDhiMjlscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoLMv1YdAuAmUIuxssJv0PPAAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggXJ7EXECssOkojvXHV7Ehu94IcurtC35H7HdqApQsAdWkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaOdAPkN631D4UL4ikRc/6oAAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIG+XrhcSgBB26tB0C8tHuNkW1jBpN5RRYGsWAGZxYBPHZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GRtMZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjk5YjAwY2I5LWQ0MGItNDkwMi05ZmY5LWE2OTg1NDdmYTFlMC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmI0N2Q4YjMyLTgzY2YtNDU4MS1iZjZjLTg3NzMxZTM4M2Q3NXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCBcnsRcQKyw6SiO9cdXsSG73ghy6u0Lfkfsd2oClCwB1aJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg4tiUUDDIi+MIvZOBJun5LL9mqCtVufuX7g5cMhTFLkmiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggnDGccw+XWdxeInVAncZcd4kd2FcjkeqMjc7IjlkFiK90Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQLfq+7xfXJUoqFvZb30aCew40pXvKBXYJbi1OnfzQY8C1WSKzSp2zZJsOHFRvgUMCUfrxvh6Y5vByAIE3fSw1/E=</c2pa:manifest></metadata></svg></div>
+<h2>Καλώς ήρθες στο TITAN</h2>
+<p class="lead">Τιμολόγια, φορτώσεις, πληρωμές και καύσιμα του φορτηγού σου, σε ένα σημείο. Θα σε ρωτήσουμε λίγα πράγματα για να τη στήσουμε για σένα.</p>
+</section>
+
+<section class="step">
+<div class="ico"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-6h6v6"/></svg></div>
+<h2>Πού δουλεύεις;</h2>
+<p class="lead">Η εφαρμογή θα δείχνει μόνο ό,τι σε αφορά.</p>
+<div id="obCo">
+<button class="opt" data-v="T"><span class="logo" style="background:#0D8C5C">ΤΙΤΑΝ</span><span style="flex:1"><b>ΤΙΤΑΝ</b><small>Τιμολόγια και φορτώσεις ΤΙΤΑΝ</small></span><span class="rd"></span></button>
+<button class="opt" data-v="I"><span class="logo" style="background:#FF8C28">ΙΝΤΕΡ</span><span style="flex:1"><b>ΙΝΤΕΡΜΠΕΤΟΝ</b><small>Τιμολόγια και φορτώσεις ΙΝΤΕΡΜΠΕΤΟΝ</small></span><span class="rd"></span></button>
+<button class="opt" data-v="B"><span class="logo" style="background:linear-gradient(135deg,#0D8C5C 50%,#FF8C28 50%);font-size:18px">2</span><span style="flex:1"><b>Και στις δύο</b><small>Χωριστή καρτέλα για την καθεμία</small></span><span class="rd"></span></button>
+</div></section>
+
+<section class="step">
+<div class="ico"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div>
+<h2>Τιμολόγια από το myDATA</h2>
+<p class="lead">Τα στοιχεία τα βρίσκεις στο myAADE → myDATA → «Εγγραφή στο myDATA REST API».</p>
+<label class="fld"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><input id="obMu" placeholder="Όνομα χρήστη" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<label class="fld"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></svg><input id="obMk" placeholder="Subscription key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<p class="hint" id="obMh">Μένουν μόνο σε αυτό το κινητό, κλειδωμένα.</p>
+<div class="chk" id="obMc"></div>
+</section>
+
+<section class="step">
+<div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></div>
+<h2>Φορτώσεις και πληρωμές</h2>
+<p class="lead">Από το Gmail σου: καταστάσεις παραδόσεων, σημειώματα πληρωμής και ειδοποιήσεις τράπεζας. Η εφαρμογή μόνο διαβάζει.</p>
+<button class="gbtn" id="obG"><svg width="22" height="22" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C1 16.5 0 20.1 0 24s1 7.5 2.6 10.7z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.4 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg><span id="obGt">Σύνδεση με Google</span></button>
+<div class="warn">Θα δεις «Η Google δεν έχει επαληθεύσει αυτήν την εφαρμογή». Πάτα «Σύνθετες ρυθμίσεις» και μετά «Μετάβαση στο TITAN Gmail».</div>
+<div class="chk" id="obGc"></div>
+</section>
+
+<section class="step">
+<div class="ico"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 21h18"/></svg></div>
+<h2 id="obBh">Σε ποια τράπεζα σε πληρώνει η ΤΙΤΑΝ;</h2>
+<p class="lead">Για να ελέγχουμε ότι τα χρήματα μπήκαν στον λογαριασμό σου.</p>
+<div id="obBanks"></div>
+<div class="more" id="obAccM"><label class="fld"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg><input id="obAcc" inputmode="numeric" maxlength="3" placeholder="3 τελευταία ψηφία του λογαριασμού"></label>
+<p class="hint">Χρειάζεται οι ειδοποιήσεις της Πειραιώς για κινήσεις να έρχονται στο Gmail σου. Αν το αφήσεις κενό, ελέγχουμε κάθε λογαριασμό Πειραιώς.</p></div>
+<div class="more" id="obBno"><p class="warn" style="margin-top:0">Για αυτή την τράπεζα ο έλεγχος δεν υπάρχει ακόμα, οπότε μένει κλειστός. Δεν θα δεις ψεύτικες ειδοποιήσεις.</p></div>
+</section>
+
+<section class="step">
+<div class="ico"><svg viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3M7 8h4"/></svg></div>
+<h2>Πώς πληρώνεις καύσιμα;</h2>
+<p class="lead">Για το κόστος καυσίμου ανά τόνο και τις κρατήσεις στα σημειώματα.</p>
+<div id="obFuel">
+<button class="opt" data-v="eko"><span style="flex:1"><b>Κάρτα στόλου ΕΚΟ</b><small>Συναλλαγές, όρια και ειδοποιήσεις αγοράς</small></span><span class="rd"></span></button>
+<div class="more" id="obEkoM"><label class="fld"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><input id="obEu" placeholder="Email ΕΚΟ" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<label class="fld"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><input id="obEp" type="password" placeholder="Κωδικός ΕΚΟ" autocomplete="off"></label>
+<label class="fld"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg><input id="obEc" inputmode="numeric" placeholder="Αριθμός κάρτας (4 ψηφία)" autocomplete="off"></label>
+<div class="chk" id="obEcChk"></div></div>
+<button class="opt" data-v="cash"><span style="flex:1"><b>Μετρητά ή άλλη κάρτα</b><small>Χωρίς καρτέλα ΕΚΟ</small></span><span class="rd"></span></button>
+</div></section>
+
+<section class="step">
+<div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+<h2>Τελευταίες πινελιές</h2>
+<p class="lead">Τα αλλάζεις όποτε θες από τις Ρυθμίσεις.</p>
+<div class="sw on" data-k="lock"><span><b>Κλείδωμα με Face ID / δαχτυλικό</b><small>Ζητά ξεκλείδωμα όταν ανοίγει</small></span><span class="tg"></span></div>
+<div class="sw" data-k="big"><span><b>Μεγάλα γράμματα</b><small>Πιο εύκολο διάβασμα</small></span><span class="tg"></span></div>
+<div class="sw" data-k="rio"><span><b>Ταχογράφος (RIO)</b><small>Αν το φορτηγό έχει RIO Box. Τα στοιχεία μπαίνουν στις Ρυθμίσεις</small></span><span class="tg"></span></div>
+</section>
+
+<section class="step">
+<div class="done"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54"/><path d="M36 62l16 16 32-34"/></svg></div>
+<h2 style="text-align:center">Έτοιμο!</h2>
+<p class="lead" style="text-align:center">Η εφαρμογή στήθηκε για σένα. Θα δεις αυτές τις καρτέλες:</p>
+<div class="tabs2" id="obTabs"></div>
+<div class="sum" id="obSum"></div>
+</section>
+</div>
+<button class="skip" id="obSkip" style="visibility:hidden">Αργότερα</button>
+<button class="cta" id="obCta">Ξεκίνα</button>
+</div></div>
+<script>
+{
+const $o=id=>document.getElementById(id),OB=$o("ob"),steps=[...OB.querySelectorAll(".step")],N=steps.length;
+const BANKS=[["piraeus","Πειραιώς"],["nbg","Εθνική"],["eurobank","Eurobank"],["alpha","Alpha Bank"],["optima","Optima"],["other","Άλλη τράπεζα"]];
+const BN=Object.fromEntries(BANKS);
+let st,cur=0,bi=0,nat0={};
+const cbs={};let seq=0;
+// απάντηση της εφαρμογής: obCb(id, json)
+window.obCb=(id,r)=>{const f=cbs[id];if(!f)return;delete cbs[id];let o=r;try{if(typeof r==="string")o=JSON.parse(r)}catch(e){o={}}f(o||{})};
+function nat(op,d,ms){return new Promise(res=>{const id="o"+(++seq);cbs[id]=res;
+  const t=setTimeout(()=>{if(cbs[id]){delete cbs[id];res({ok:false,err:"η εφαρμογή δεν απάντησε"})}},ms||60000);
+  try{window.webkit.messageHandlers.native.postMessage(Object.assign({a:"ob",op,id},d||{}))}catch(e){clearTimeout(t);delete cbs[id];res({ok:false,err:"χωρίς εφαρμογή"})}})}
+const coList=()=>st.co==="B"?["T","I"]:st.co==="I"?["I"]:["T"],CN={T:"ΤΙΤΑΝ",I:"ΙΝΤΕΡΜΠΕΤΟΝ"};
+function ok(){switch(cur){
+  case 1:return !!st.co;
+  case 2:return st.my||(!!$o("obMu").value.trim()&&(!!$o("obMk").value.trim()||nat0.hasKey));
+  case 4:return !!st.bank[coList()[bi]];
+  case 5:return st.fuel==="cash"||(st.fuel==="eko"&&(st.eko||(!!$o("obEu").value.trim()&&!!$o("obEc").value.trim()&&(!!$o("obEp").value||nat0.hasEp))));
+  default:return true}}
+function label(){if(cur===0)return"Ξεκίνα";if(cur===2&&!st.my)return st.myErr?"Συνέχεια χωρίς έλεγχο":"Έλεγχος";if(cur===5&&st.fuel==="eko"&&!st.eko)return st.ekoErr?"Συνέχεια χωρίς έλεγχο":"Έλεγχος";return cur===N-1?"Άνοιγμα εφαρμογής":"Συνέχεια"}
+function upd(){$o("obCta").disabled=!ok()||st.busy;$o("obCta").textContent=label()}
+function show(n,anim){steps.forEach((s,i)=>{s.classList.toggle("on",i===n);s.classList.toggle("left",i<n)});
+  if(anim){const s=steps[n];s.classList.remove("on");void s.offsetWidth;s.classList.add("on")}
+  cur=n;$o("obBar").style.width=(n/(N-1)*100)+"%";$o("obCnt").textContent=n&&n<N-1?n+"/"+(N-2):"";
+  $o("obBack").classList.toggle("hide",n===0||n===N-1);$o("obSkip").style.visibility=n===3&&!st.g?"visible":"hidden";
+  if(n===4)bankStep();if(n===N-1)final();upd();steps[n].scrollTop=0}
+function pick(box,cb){box.addEventListener("click",e=>{const b=e.target.closest(".opt");if(!b)return;box.querySelectorAll(":scope>.opt").forEach(x=>x.classList.toggle("sel",x===b));cb(b.dataset.v);haptic();upd()})}
+function haptic(){try{window.webkit.messageHandlers.native.postMessage({a:"haptic"})}catch(e){}}
+pick($o("obCo"),v=>{st.co=v;bi=0});
+pick($o("obFuel"),v=>{st.fuel=v;$o("obEkoM").classList.toggle("open",v==="eko")});
+["obMu","obMk"].forEach(i=>$o(i).addEventListener("input",()=>{st.my=false;st.myErr=false;$o("obMc").classList.remove("show");upd()}));
+["obEu","obEp","obEc"].forEach(i=>$o(i).addEventListener("input",()=>{st.eko=false;st.ekoErr=false;$o("obEcChk").classList.remove("show");upd()}));
+function bankStep(){const c=coList()[bi],b=st.bank[c];
+  $o("obBh").textContent="Σε ποια τράπεζα σε πληρώνει η "+CN[c]+";";
+  $o("obBanks").innerHTML='<div class="bk">'+BANKS.map(([v,n])=>'<button class="opt'+(b&&b.b===v?' sel':'')+'" data-v="'+v+'"><span style="flex:1"><b>'+n+'</b></span><span class="rd"></span></button>').join("")+'</div>'+(bi===0&&coList().length>1?'<p class="hint">Μετά θα σε ρωτήσουμε και για την ΙΝΤΕΡΜΠΕΤΟΝ.</p>':'');
+  $o("obAcc").value=b&&b.acc||"";bankMore()}
+function bankMore(){const b=st.bank[coList()[bi]];$o("obAccM").classList.toggle("open",!!b&&b.b==="piraeus");$o("obBno").classList.toggle("open",!!b&&b.b!=="piraeus")}
+$o("obBanks").addEventListener("click",e=>{const x=e.target.closest(".opt");if(!x)return;const c=coList()[bi];
+  st.bank[c]={b:x.dataset.v,acc:x.dataset.v==="piraeus"?$o("obAcc").value.replace(/\D/g,"").slice(-3):""};
+  $o("obBanks").querySelectorAll(".opt").forEach(y=>y.classList.toggle("sel",y===x));bankMore();haptic();upd()});
+$o("obAcc").addEventListener("input",()=>{const c=coList()[bi];if(st.bank[c])st.bank[c].acc=$o("obAcc").value.replace(/\D/g,"").slice(-3)});
+function chk(el,state,txt){el.classList.toggle("bad",state==="bad");el.innerHTML=state==="wait"?'<span class="spin"></span> '+txt:(state==="bad"?"⚠ ":"✓ ")+txt;el.classList.add("show")}
+async function testMy(){st.busy=true;upd();chk($o("obMc"),"wait","Έλεγχος στο myDATA…");
+  const r=await nat("mydata",{u:$o("obMu").value.trim(),k:$o("obMk").value.trim()},120000);st.busy=false;
+  if(r.ok){const x=String(r.xml||""),n=a=>(x.match(new RegExp("<vatNumber>"+a+"</vatNumber>","g"))||[]).length,f=[];
+    if(n(CO.T.afm))f.push("ΤΙΤΑΝ");if(n(CO.I.afm))f.push("ΙΝΤΕΡΜΠΕΤΟΝ");
+    st.my=true;chk($o("obMc"),"ok",f.length?"Βρέθηκαν τιμολόγια "+f.join(" και "):"Τα στοιχεία είναι σωστά");
+    if(x)try{imp(x)}catch(e){}}
+  else{st.myErr=true;chk($o("obMc"),"bad","Δεν έγινε σύνδεση: "+(r.err||"λάθος στοιχεία")+". Έλεγξε τα στοιχεία ή συνέχισε χωρίς έλεγχο.")}
+  upd()}
+async function testEko(){st.busy=true;upd();chk($o("obEcChk"),"wait","Σύνδεση με την ΕΚΟ…");
+  const r=await nat("eko",{eu:$o("obEu").value.trim(),ep:$o("obEp").value,ec:$o("obEc").value.trim()},60000);st.busy=false;
+  if(r.ok){st.eko=true;chk($o("obEcChk"),"ok","Η κάρτα βρέθηκε")}else{st.ekoErr=true;chk($o("obEcChk"),"bad","Δεν έγινε σύνδεση: "+(r.err||"λάθος στοιχεία"))}
+  upd()}
+async function next(){if(st.busy)return;
+  if(cur===2&&!st.my){if(st.myErr){st.my=true}else return testMy()}
+  if(cur===5&&st.fuel==="eko"&&!st.eko){if(st.ekoErr){st.eko=true}else return testEko()}
+  if(cur===4&&bi<coList().length-1){bi++;const s=steps[4];s.classList.remove("on");void s.offsetWidth;bankStep();s.classList.add("on");upd();return}
+  if(cur===N-1)return finish();
+  show(cur+1,1)}
+function prev(){if(st.busy)return;if(cur===4&&bi>0){bi--;bankStep();upd();return}show(cur-1,1)}
+$o("obCta").onclick=next;$o("obBack").onclick=prev;$o("obSkip").onclick=()=>show(4,1);
+$o("obG").onclick=async()=>{if(st.g||st.busy)return;st.busy=true;upd();$o("obGt").textContent="Σύνδεση…";
+  const r=await nat("google",{},300000);st.busy=false;
+  if(r.ok){st.g=true;$o("obGt").textContent="Συνδεδεμένο";chk($o("obGc"),"ok","Συνδέθηκε"+(r.email?" ο "+r.email:" ο λογαριασμός σου"))}
+  else{$o("obGt").textContent="Σύνδεση με Google";chk($o("obGc"),"bad","Δεν έγινε σύνδεση"+(r.err?": "+r.err:""))}
+  show(cur);};
+OB.querySelectorAll(".sw").forEach(s=>s.onclick=()=>{s.classList.toggle("on");st[s.dataset.k]=s.classList.contains("on");haptic()});
+function final(){const t=coList().map(c=>c==="T"?"ΤΙΤΑΝ":"ΙΝΤΕΡ");if(st.fuel==="eko")t.push("ΕΚΟ");if(st.rio)t.push("Tacho");
+  $o("obTabs").innerHTML=t.map((x,i)=>'<span style="animation-delay:'+(1.1+i*.12)+'s">'+x+'</span>').join("");
+  const esc=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+  const rows=[["Εταιρεία",coList().map(c=>CN[c]).join(" + ")],["myDATA",st.my?"✓":"–"],["Gmail",st.g?"✓ συνδεδεμένο":"αργότερα"]]
+    .concat(coList().map(c=>{const b=st.bank[c]||{};return["Τράπεζα "+(c==="T"?"ΤΙΤΑΝ":"ΙΝΤΕΡ"),(BN[b.b]||"–")+(b.b==="piraeus"&&b.acc?" …"+b.acc:"")]}),
+      [["Καύσιμα",st.fuel==="eko"?"Κάρτα ΕΚΟ":"Μετρητά / άλλη"],["Κλείδωμα",st.lock?"Ναι":"Όχι"],["Μεγάλα γράμματα",st.big?"Ναι":"Όχι"]]);
+  $o("obSum").innerHTML=rows.map(r=>'<div><span>'+esc(r[0])+'</span><b>'+esc(r[1])+'</b></div>').join("")}
+async function finish(){st.busy=true;upd();
+  const prof={v:1,co:st.co,bank:Object.fromEntries(coList().map(c=>[c,st.bank[c]])),fuel:st.fuel,big:!!st.big,rio:!!st.rio};
+  const r=await nat("save",{prof,u:$o("obMu").value.trim(),k:$o("obMk").value.trim(),eko:st.fuel==="eko",eu:$o("obEu").value.trim(),ep:$o("obEp").value,ec:$o("obEc").value.trim(),lockOn:!!st.lock},30000);
+  st.busy=false;
+  if(!r.ok){upd();chk($o("obMc"),"bad","Δεν αποθηκεύτηκε");return}
+  const b=$o("obCta").getBoundingClientRect(),rp=document.createElement("div");rp.className="ripple";rp.style.left=(b.left+b.width/2-10)+"px";rp.style.top=(b.top+b.height/2-10)+"px";OB.appendChild(rp);
+  PROF=prof;applyProf();
+  setTimeout(()=>{OB.classList.remove("vis");setTimeout(()=>{OB.classList.remove("show");rp.remove();nat("done",{},5000)},350)},650)}
+function setSw(k,v){const s=OB.querySelector('.sw[data-k="'+k+'"]');s.classList.toggle("on",!!v);st[k]=!!v}
+// ξεκινά (ή ξαναξεκινά από τις Ρυθμίσεις) την πρώτη ρύθμιση, γεμάτη με ό,τι υπάρχει ήδη
+window.obStart=async function(){
+  st={co:null,my:false,myErr:false,g:false,bank:{},fuel:null,eko:false,ekoErr:false,lock:true,big:false,rio:false,busy:false};bi=0;
+  OB.querySelectorAll(".opt.sel").forEach(x=>x.classList.remove("sel"));OB.querySelectorAll(".chk").forEach(x=>{x.classList.remove("show");x.innerHTML=""});
+  ["obMu","obMk","obEu","obEp","obEc","obAcc"].forEach(i=>$o(i).value="");$o("obEkoM").classList.remove("open");
+  OB.classList.add("show");void OB.offsetWidth;OB.classList.add("vis");show(0);nat("vis",{on:true},3000);
+  const r=await nat("state",{},8000);nat0=r||{};
+  const P=r.prof||PROF;
+  $o("obMu").value=r.u||"";if(r.hasKey)$o("obMk").placeholder="Subscription key (αποθηκευμένο)";
+  $o("obEu").value=r.eu||"";$o("obEc").value=r.ec||"";if(r.hasEp)$o("obEp").placeholder="Κωδικός ΕΚΟ (αποθηκευμένος)";
+  setSw("lock",r.lockOn!==false);
+  if(r.google&&r.google.on){st.g=true;$o("obGt").textContent="Συνδεδεμένο";chk($o("obGc"),"ok","Συνδεδεμένος"+(r.google.email?" ο "+r.google.email:""))}
+  if(P){st.co=P.co;st.bank=JSON.parse(JSON.stringify(P.bank||{}));st.fuel=P.fuel;setSw("big",P.big);setSw("rio",P.rio);
+    OB.querySelector('#obCo .opt[data-v="'+P.co+'"]')?.classList.add("sel");
+    if(P.fuel){OB.querySelector('#obFuel>.opt[data-v="'+P.fuel+'"]')?.classList.add("sel");$o("obEkoM").classList.toggle("open",P.fuel==="eko")}}
+  else if(r.eu){st.fuel="eko";OB.querySelector('#obFuel>.opt[data-v="eko"]').classList.add("sel");$o("obEkoM").classList.add("open")}
+  upd()};
+if(NV>=2&&!PROF)setTimeout(()=>window.obStart(),50);
+}
+</script>
+
 </body>
 </html>
