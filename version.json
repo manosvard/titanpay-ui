@@ -1,11 +1,11 @@
 {
   "android": {
-    "code": 16,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/InterPay-16.apk",
-    "notes": "Ρυθμίσεις → Εμφάνιση: Σκούρο, Φωτεινό ή Σύστημα (όπως το κινητό)."
+    "code": 17,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-android-17.apk",
+    "notes": "Νέα εφαρμογή TITAN: πρώτη ρύθμιση με βήματα, κάρτα ΕΚΟ και στο Android."
   },
   "ios": {
-    "build": 42,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-42.ipa"
+    "build": 43,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-43.ipa"
   }
 }
