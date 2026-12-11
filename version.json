@@ -1,11 +1,11 @@
 {
   "android": {
-    "code": 22,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-android-22.apk",
-    "notes": "Κάρτα ΕΚΟ: σωστά τελευταία ψηφία κάρτας και κενό κάτω από το μήνυμα."
+    "code": 23,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-android-23.apk",
+    "notes": "Tacho: κάρτες Παραβάσεις και Βάρδια, και μήνυμα όταν η RIO δεν στέλνει ώρες εργασίας."
   },
   "ios": {
-    "build": 48,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-48.ipa"
+    "build": 49,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-49.ipa"
   }
 }
