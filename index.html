@@ -1124,6 +1124,13 @@ document.addEventListener("touchend",end,{passive:true});document.addEventListen
 #ob .gbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:56px;border-radius:16px;border:1px solid var(--bd);background:#fff;color:#1f1f1f;font:600 17px -apple-system,system-ui,Roboto,sans-serif;cursor:pointer}
 #ob .warn{background:var(--card);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--mut);margin-top:12px}
 #ob .more{overflow:hidden;max-height:0;transition:max-height .5s cubic-bezier(.2,.9,.3,1)}#ob .more.open{max-height:460px}#obAccM.more.open{max-height:900px}
+#ob .gacc{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:14px 16px;margin-top:4px}
+#ob .gav{flex:none;width:38px;height:38px;border-radius:50%;background:#0D8C5C;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px}
+#ob .gtx{flex:1;min-width:0}#ob .gtx b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ob .gtx small{color:#0D8C5C;font-weight:700;font-size:13px}
+#ob .gout,:root:not([data-theme="light"]) #ob .gout{flex:none;width:auto;margin:0;border:0;border-radius:12px;padding:9px 12px;background:rgba(192,57,43,.15);color:var(--bad);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+#ob .gscan{background:var(--card);border-radius:14px;padding:6px 14px;margin-top:10px}#ob .gscan>b{display:block;padding:8px 0 4px}
+#ob .grow{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid rgba(128,128,128,.18)}#ob .grow i{font-style:normal;font-weight:800;color:#0D8C5C;width:16px}#ob .grow i.w{color:#E09A2D}
+#ob .grow span{flex:1}#ob .grow span b{font-size:15px}#ob .grow small{display:block;color:var(--mut);font-size:13px}
 #ob .alink{display:inline-block;color:#0D8C5C;font-weight:700;text-decoration:none;margin:2px 4px 12px}
 #ob .sw{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;cursor:pointer}
 #ob .sw b{display:block}#ob .sw small{color:var(--mut);font-size:14px}
@@ -1186,8 +1193,10 @@ html:has(#ob.show),html:has(#ob.show) body{overflow:hidden}
 <h2>Φορτώσεις και πληρωμές</h2>
 <p class="lead">Από το Gmail σου: καταστάσεις παραδόσεων, σημειώματα πληρωμής και ειδοποιήσεις τράπεζας. Η εφαρμογή μόνο διαβάζει.</p>
 <button class="gbtn" id="obG"><svg width="22" height="22" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C1 16.5 0 20.1 0 24s1 7.5 2.6 10.7z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.4 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg><span id="obGt">Σύνδεση με Google</span></button>
-<div class="warn">Θα δεις «Η Google δεν έχει επαληθεύσει αυτήν την εφαρμογή». Πάτα «Σύνθετες ρυθμίσεις» και μετά «Μετάβαση στο TITAN Gmail».</div>
+<div class="warn" id="obGw">Θα δεις «Η Google δεν έχει επαληθεύσει αυτήν την εφαρμογή». Πάτα «Σύνθετες ρυθμίσεις» και μετά «Μετάβαση στο TITAN Gmail».</div>
 <div class="chk" id="obGc"></div>
+<div id="obGa" class="gacc" style="display:none"><span class="gav" id="obGav"></span><span class="gtx"><b id="obGm"></b><small>✓ Συνδεδεμένο</small></span><button class="gout" id="obGo">Αποσύνδεση</button></div>
+<div id="obGs" class="gscan" style="display:none"></div>
 </section>
 
 <section class="step">
@@ -1260,7 +1269,7 @@ function show(n,anim){steps.forEach((s,i)=>{s.classList.toggle("on",i===n);s.cla
   if(anim){const s=steps[n];s.classList.remove("on");void s.offsetWidth;s.classList.add("on")}
   cur=n;$o("obBar").style.width=(n/(N-1)*100)+"%";$o("obCnt").textContent=n&&n<N-1?n+"/"+(N-2):"";
   $o("obBack").classList.toggle("hide",n===0||n===N-1);$o("obSkip").style.visibility=n===3&&!st.g?"visible":"hidden";
-  if(n===4)bankStep();if(n===N-1)final();upd();steps[n].scrollTop=0;const sg=OB.querySelector(".stage");sg.scrollTop=0;sg.scrollLeft=0;if(n===N-1)setTimeout(()=>{steps[n].scrollTop=0},80)}
+  if(n===3)gUI();if(n===4)bankStep();if(n===N-1)final();upd();steps[n].scrollTop=0;const sg=OB.querySelector(".stage");sg.scrollTop=0;sg.scrollLeft=0;if(n===N-1)setTimeout(()=>{steps[n].scrollTop=0},80)}
 function pick(box,cb){box.addEventListener("click",e=>{const b=e.target.closest(".opt");if(!b)return;box.querySelectorAll(":scope>.opt").forEach(x=>x.classList.toggle("sel",x===b));cb(b.dataset.v);haptic();upd()})}
 function haptic(){try{window.webkit.messageHandlers.native.postMessage({a:"haptic"})}catch(e){}}
 pick($o("obCo"),v=>{st.co=v;bi=0});
@@ -1381,9 +1390,45 @@ function prev(){if(st.busy)return;if(cur===4&&bi>0){bi--;bankStep();upd();return
 $o("obCta").onclick=next;$o("obBack").onclick=prev;$o("obSkip").onclick=()=>show(4,1);
 $o("obG").onclick=async()=>{if(st.g||st.busy)return;st.busy=true;upd();$o("obGt").textContent="Σύνδεση…";
   const r=await nat("google",{},300000);st.busy=false;
-  if(r.ok){st.g=true;$o("obGt").textContent="Συνδεδεμένο";chk($o("obGc"),"ok","Συνδέθηκε"+(r.email?" ο "+r.email:" ο λογαριασμός σου"))}
+  if(r.ok){st.g=true;st.gm=r.email||"";st.accs=null;st.gs=null;$o("obGt").textContent="Συνδεδεμένο";chk($o("obGc"),"ok","Συνδέθηκε"+(r.email?" ο "+r.email:" ο λογαριασμός σου"))}
   else{$o("obGt").textContent="Σύνδεση με Google";chk($o("obGc"),"bad","Δεν έγινε σύνδεση"+(r.err?": "+r.err:""))}
-  show(cur);};
+  show(cur);gUI();};
+// ---- Βήμα Gmail (Manos 11/12/2026, ιδέα Β): κάρτα λογαριασμού με «Αποσύνδεση» (NATIVE_V>=5, εντολή «gout»)
+// και έλεγχος τι βρίσκει η εφαρμογή στο Gmail τους τελευταίους 12 μήνες (NATIVE_V>=4, token από «gtok»).
+// Οι αναζητήσεις είναι ίδιες με αυτές που διαβάζει η εφαρμογή (GQ) και η Πειραιώς όπως στο βήμα τράπεζας (όλες οι ειδοποιήσεις).
+const G_ROWS=[["D","Καταστάσεις παραδόσεων","τελευταία","Καμία. Τις στέλνει η ΤΙΤΑΝ με θέμα «Deliveries to vendors»."],
+  ["I","Τιμολόγια ΤΙΤΑΝ (Invoices)","τελευταίο","Κανένα. Τα στέλνει η ΤΙΤΑΝ με θέμα «Invoices to vendors»."],
+  ["P","Σημειώματα πληρωμής","τελευταίο","Κανένα. Τα στέλνει το pay.dep@titan.gr με θέμα «Σημείωμα Αναγγελίας Πληρωμής»."],
+  ["B","Ειδοποιήσεις Πειραιώς","τελευταία","Καμία. Άνοιξε τα Piraeus Alerts στο e-banking για να ελέγχουμε αν πληρώθηκες."]];
+async function gScan(tok){const out={};
+  await Promise.all(G_ROWS.map(async([k])=>{
+    const q=(k==="B"?'from:IBankV2Email@piraeusbank.gr "Μεταβολή στο Υπόλοιπο"':GQ[k])+" newer_than:1y",ids=[];let pt="";
+    do{const r=await gApi(tok,"messages?maxResults=500&q="+encodeURIComponent(q)+(pt?"&pageToken="+encodeURIComponent(pt):""));
+      (r.messages||[]).forEach(m=>ids.push(m.id));pt=r.nextPageToken||""}while(pt&&ids.length<2000);
+    let last=0;if(ids.length){const m=await gApi(tok,"messages/"+ids[0]+"?format=minimal");last=+m.internalDate||0}
+    out[k]={n:ids.length,last}}));
+  return out}
+async function gRun(){if(st.gs==="busy")return;st.gs="busy";gUI();
+  let res;try{const t=await nat("gtok",{},30000);if(!t.ok||!t.tok)throw new Error(t.err||"χωρίς σύνδεση Google");res=await gScan(t.tok)}
+  catch(e){const m=String(e&&e.message||e);res={err:m==="auth"?"έληξε η σύνδεση με τη Google":m}}
+  if(st.gs==="busy")st.gs=res;gUI()}
+function gUI(){const on=st.g&&NV>=5,A=$o("obGa"),S=$o("obGs");
+  $o("obG").style.display=on?"none":"";A.style.display=on?"":"none";$o("obGw").style.display=on?"none":"";
+  if(on){$o("obGc").classList.remove("show");$o("obGc").style.display="none";$o("obGm").textContent=st.gm||"Λογαριασμός Google";$o("obGav").textContent=(st.gm||"G").charAt(0).toUpperCase()}
+  else $o("obGc").style.display="";
+  if(!st.g||NV<4){S.style.display="none";S.innerHTML="";return}
+  if(st.gs==null&&cur===3)return gRun();
+  S.style.display="";
+  if(st.gs==="busy"){S.innerHTML='<div class="grow" style="border:0"><span class="spin"></span><span>Ψάχνω στο Gmail σου…</span></div>';return}
+  if(!st.gs)return;
+  if(st.gs.err){S.innerHTML='<div class="grow" style="border:0"><i class="w">⚠</i><span>Δεν έγινε έλεγχος στο Gmail: '+esc(st.gs.err)+'</span></div>';return}
+  S.innerHTML='<b>Τι βρέθηκε στο Gmail (12 μήνες)</b>'+G_ROWS.map(([k,t,l,no])=>{const x=st.gs[k]||{n:0};
+    return '<div class="grow"><i'+(x.n?'':' class="w"')+'>'+(x.n?'✓':'⚠')+'</i><span><b>'+t+'</b><small>'+(x.n?(x.n>=2000?"2000+":x.n)+" · "+l+" "+accD(x.last):no)+'</small></span></div>'}).join("")}
+$o("obGo").onclick=async()=>{if(st.busy)return;st.busy=true;upd();$o("obGo").textContent="…";
+  const r=await nat("gout",{},20000);st.busy=false;$o("obGo").textContent="Αποσύνδεση";
+  if(r.ok){st.g=false;st.gm="";st.gs=null;st.accs=null;$o("obGt").textContent="Σύνδεση με Google";$o("obGc").classList.remove("show");haptic()}
+  else chk($o("obGc"),"bad","Δεν έγινε αποσύνδεση"+(r.err?": "+r.err:""));
+  show(cur);gUI()};
 OB.querySelectorAll(".sw").forEach(s=>s.onclick=()=>{s.classList.toggle("on");st[s.dataset.k]=s.classList.contains("on");haptic()});
 function final(){
   const esc=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
@@ -1410,7 +1455,7 @@ function setSw(k,v){const s=OB.querySelector('.sw[data-k="'+k+'"]');s.classList.
 OB.querySelector(".stage").addEventListener("scroll",e=>{const t=e.currentTarget;if(t.scrollLeft||t.scrollTop){t.scrollLeft=0;t.scrollTop=0}});
 OB.addEventListener("focusout",()=>setTimeout(()=>{if(!OB.contains(document.activeElement))window.scrollTo(0,0)},60));
 window.obStart=async function(){
-  st={co:null,my:false,myErr:false,g:false,bank:{},fuel:null,eko:false,ekoErr:false,cards:[],ecMan:false,accs:null,accMan:false,lock:true,big:false,rio:false,busy:false};bi=0;$o("obCards").innerHTML="";$o("obAccL").innerHTML="";
+  st={co:null,my:false,myErr:false,g:false,bank:{},fuel:null,eko:false,ekoErr:false,cards:[],ecMan:false,accs:null,accMan:false,gm:"",gs:null,lock:true,big:false,rio:false,busy:false};bi=0;$o("obCards").innerHTML="";$o("obAccL").innerHTML="";
   OB.querySelectorAll(".opt.sel").forEach(x=>x.classList.remove("sel"));OB.querySelectorAll(".chk").forEach(x=>{x.classList.remove("show");x.innerHTML=""});
   ["obMu","obMk","obEu","obEp","obEc","obAcc"].forEach(i=>$o(i).value="");$o("obEkoM").classList.remove("open");
   OB.classList.add("show");void OB.offsetWidth;OB.classList.add("vis");show(0);nat("vis",{on:true},3000);
@@ -1419,7 +1464,7 @@ window.obStart=async function(){
   $o("obMu").value=r.u||"";if(r.hasKey)$o("obMk").placeholder="Subscription key (αποθηκευμένο)";
   $o("obEu").value=r.eu||"";st.ecMan=NV>=3&&!!r.ec&&r.ecAuto===false;$o("obEc").value=ecField()?r.ec||"":"";ecShow();if(r.hasEp)$o("obEp").placeholder="Κωδικός ΕΚΟ (αποθηκευμένος)";
   setSw("lock",r.lockOn!==false);
-  if(r.google&&r.google.on){st.g=true;$o("obGt").textContent="Συνδεδεμένο";chk($o("obGc"),"ok","Συνδεδεμένος"+(r.google.email?" ο "+r.google.email:""))}
+  if(r.google&&r.google.on){st.g=true;st.gm=r.google.email||"";$o("obGt").textContent="Συνδεδεμένο";chk($o("obGc"),"ok","Συνδεδεμένος"+(r.google.email?" ο "+r.google.email:""))}
   if(P){st.co=P.co;st.bank=JSON.parse(JSON.stringify(P.bank||{}));st.fuel=P.fuel;setSw("big",P.big);setSw("rio",P.rio);
     OB.querySelector('#obCo .opt[data-v="'+P.co+'"]')?.classList.add("sel");
     if(P.fuel){OB.querySelector('#obFuel>.opt[data-v="'+P.fuel+'"]')?.classList.add("sel");$o("obEkoM").classList.toggle("open",P.fuel==="eko")}}
