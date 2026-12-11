@@ -1,11 +1,11 @@
 {
   "android": {
-    "code": 18,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-android-18.apk",
-    "notes": "Η κάρτα ΕΚΟ βρίσκεται μόνη της, και όλες οι κάρτες του λογαριασμού μαζί."
+    "code": 19,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-android-19.apk",
+    "notes": "Στην πρώτη ρύθμιση η εφαρμογή βρίσκει μόνη της τον λογαριασμό σου Πειραιώς από το Gmail."
   },
   "ios": {
-    "build": 44,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-44.ipa"
+    "build": 45,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-45.ipa"
   }
 }
