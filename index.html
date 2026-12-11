@@ -276,7 +276,7 @@ function renderE(){
 function impRio(t){
   try{
     const o=JSON.parse(t);
-    S.rio={t:o.t,samples:(o.samples&&o.samples.items)||[],wt:(o.wt&&o.wt.items)||[],acts:o.acts||[]};
+    S.rio={t:o.t,samples:(o.samples&&o.samples.items)||[],wt:(o.wt&&o.wt.items)||[],wterr:o.wterr||"",acts:o.acts||[]};
     save();render();return 1;
   }catch(e){return 0}
 }
@@ -332,6 +332,19 @@ function renderW(){
     for(const x of inf){const lv=x.level==="WARN"?"Προειδοποίηση":x.level==="ALERT"?"Ειδοποίηση":"Παράβαση";
       h+='<div class="ln"><span class="wr">⚠ '+esc(INF[x.type]||x.type)+'</span><span class="mut">'+lv+'</span></div>'}
     h+='</div>';
+  }else if(Array.isArray(sm.eu_infringements)){
+    h+='<div class="card"><b>Παραβάσεις</b><div class="ln"><span>Τελευταίος έλεγχος</span><span style="color:var(--ac)"><b>Καμία ✓</b></span></div></div>';
+  }
+  // shift
+  if(sh&&sh.shift_start){
+    const tm=v=>v?new Date(v).toLocaleTimeString("el-GR",{hour:"2-digit",minute:"2-digit"}):"—";
+    const used=sh.shift_time,mx=sh.shift_max;
+    h+='<div class="card"><b>Βάρδια</b>'
+     +'<div class="ln"><span>Ξεκίνησε</span><span><b>'+tm(sh.shift_start)+'</b></span></div>'
+     +'<div class="ln"><span>Διαρκεί</span><span><b>'+hm(used)+'</b> από '+hm(mx)+'</span></div>'
+     +'<div class="ln"><span>Όριο βάρδιας</span><span><b>'+tm(sh.shift_end)+'</b></span></div>'
+     +(sh.shift_exceeded?'<div class="wr" style="margin-top:6px">⚠ Το όριο της βάρδιας έχει ξεπεραστεί</div>':'<div class="mut" style="font-size:12px;margin-top:6px">Μένουν '+hm(sh.remaining_shift_time)+' μέχρι το όριο</div>')
+     +'</div>';
   }
   // timeline
   const acts=R.acts.filter(x=>x.driver_id===sm.driver_id&&x.end&&x.start);
@@ -350,7 +363,8 @@ function renderW(){
     const dur=v=>{const m=/PT(?:(\d+)H)?(?:(\d+)M)?/.exec(v||"");return m?(+m[1]||0)*60+(+m[2]||0):null};
     h+='<div class="card"><b>Χρόνος εργασίας</b>'
      +'<div class="ln"><span>Σήμερα</span><span><b>'+hm(dur(wt.current_daily_working_time))+'</b> · μένουν '+hm(dur(wt.remaining_daily_working_time))+'</span></div>'
-     +'<div class="ln"><span>Εβδομάδα</span><span><b>'+hm(dur(wt.current_weekly_working_time))+'</b> · μένουν '+hm(dur(wt.remaining_weekly_working_time))+'</span></div></div>';
+     +'<div class="ln"><span>Εβδομάδα</span><span><b>'+hm(dur(wt.current_weekly_working_time))+'</b> · μένουν '+hm(dur(wt.remaining_weekly_working_time))+'</span></div></div>';}else{
+    h+='<div class="card"><b>Χρόνος εργασίας</b><div class="wr" style="margin-top:6px">Η RIO δεν έστειλε ώρες εργασίας'+(R.wterr?' ('+esc(String(R.wterr).slice(0,80))+')':'')+'.</div><div class="mut" style="font-size:12px;margin-top:4px">Δοκίμασε ανανέωση. Αν επιμένει, ζήτα από τη RIO να τις ενεργοποιήσουν.</div></div>';
   }
   $("main").innerHTML=h;
 }
