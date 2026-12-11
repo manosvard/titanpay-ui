@@ -1095,7 +1095,7 @@ document.addEventListener("touchend",end,{passive:true});document.addEventListen
 #ob .back.hide{opacity:0;pointer-events:none;transform:scale(.6)}
 #ob .bar{flex:1;height:6px;border-radius:3px;background:var(--bd);overflow:hidden}#ob .bar i{display:block;height:100%;width:0;background:#0D8C5C;border-radius:3px;transition:width .6s cubic-bezier(.2,.9,.3,1)}
 #ob .cnt{font-size:13px;color:var(--mut);width:44px;text-align:right}
-#ob .stage{position:relative;flex:1;overflow:hidden;margin:8px -20px 0}
+#ob .stage{position:relative;flex:1;overflow:hidden;overflow:clip;margin:8px -20px 0}
 #ob .step{position:absolute;inset:0;padding:14px 20px 10px;overflow-y:auto;opacity:0;transform:translateX(60px);pointer-events:none;transition:opacity .45s ease,transform .55s cubic-bezier(.2,.9,.3,1)}
 #ob .step.on{opacity:1;transform:none;pointer-events:auto}#ob .step.left{transform:translateX(-60px)}
 #ob .step.on>*{animation:obUp .6s cubic-bezier(.2,.9,.3,1) both}#ob .step.on>*:nth-child(2){animation-delay:.06s}#ob .step.on>*:nth-child(3){animation-delay:.12s}#ob .step.on>*:nth-child(4){animation-delay:.18s}#ob .step.on>*:nth-child(5){animation-delay:.24s}#ob .step.on>*:nth-child(6){animation-delay:.3s}
@@ -1141,7 +1141,9 @@ document.addEventListener("touchend",end,{passive:true});document.addEventListen
 #ob .sum{background:var(--card);border-radius:16px;padding:6px 16px}#ob .sum div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--bd);font-size:15px}#ob .sum div:first-child{border:0}#ob .sum span{color:var(--mut)}
 #ob .ripple{position:fixed;width:20px;height:20px;border-radius:50%;background:#0D8C5C;pointer-events:none;animation:obRp .9s ease-out forwards;z-index:60}
 @keyframes obRp{to{transform:scale(120);opacity:0}}
-#ob button:focus-visible,#ob input:focus-visible{outline:3px solid #FF8C28;outline-offset:2px}
+#ob input:focus,#ob input:focus-visible{outline:none}
+#ob .chk:not(.show){visibility:hidden}
+html:has(#ob.show),html:has(#ob.show) body{overflow:hidden}
 @media(prefers-reduced-motion:reduce){#ob *,#ob *::before,#ob *::after{animation:none!important;transition:none!important}#ob .done circle,#ob .done path{stroke-dashoffset:0}}
 </style>
 <div id="ob" aria-modal="true" role="dialog"><div class="app">
@@ -1312,6 +1314,10 @@ async function finish(){st.busy=true;upd();
   setTimeout(()=>{OB.classList.remove("vis");setTimeout(()=>{OB.classList.remove("show");rp.remove();nat("done",{},5000)},350)},650)}
 function setSw(k,v){const s=OB.querySelector('.sw[data-k="'+k+'"]');s.classList.toggle("on",!!v);st[k]=!!v}
 // ξεκινά (ή ξαναξεκινά από τις Ρυθμίσεις) την πρώτη ρύθμιση, γεμάτη με ό,τι υπάρχει ήδη
+// μετά το κλείσιμο του πληκτρολογίου το iPhone αφήνει τη σελίδα μετακινημένη: επαναφορά
+// τα κρυφά βήματα είναι 60px δεξιά: όταν πατάς πεδίο, ο browser έσερνε όλη τη σκηνή αριστερά
+OB.querySelector(".stage").addEventListener("scroll",e=>{const t=e.currentTarget;if(t.scrollLeft||t.scrollTop){t.scrollLeft=0;t.scrollTop=0}});
+OB.addEventListener("focusout",()=>setTimeout(()=>{if(!OB.contains(document.activeElement))window.scrollTo(0,0)},60));
 window.obStart=async function(){
   st={co:null,my:false,myErr:false,g:false,bank:{},fuel:null,eko:false,ekoErr:false,lock:true,big:false,rio:false,busy:false};bi=0;
   OB.querySelectorAll(".opt.sel").forEach(x=>x.classList.remove("sel"));OB.querySelectorAll(".chk").forEach(x=>{x.classList.remove("show");x.innerHTML=""});
