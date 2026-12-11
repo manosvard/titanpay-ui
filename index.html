@@ -1070,6 +1070,8 @@ const st0=window.setStatus;
 window.setStatus=function(t){st0(t);last=t;if(!run)return;if(t===BUSY)saw=true;else done()};
 document.addEventListener("touchstart",e=>{y0=null;
   if(run||e.touches.length!==1||!(ios()||and())||(window.scrollY||document.documentElement.scrollTop)>0)return;
+  // όχι μέσα στα βήματα πρώτης ρύθμισης (Manos 11/12/2026): το σύρσιμο έσπρωχνε και τα βήματα και χαλούσε η εμφάνιση
+  {const ob=document.getElementById("ob");if(ob&&ob.classList.contains("show"))return}
   if(e.target.closest&&e.target.closest("input,textarea,select,[contenteditable]"))return;
   y0=e.touches[0].clientY;x0=e.touches[0].clientX;d=0;pull=false;armed=false},{passive:true});
 document.addEventListener("touchmove",e=>{if(y0===null)return;
