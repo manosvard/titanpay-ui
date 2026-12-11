@@ -1115,6 +1115,7 @@ document.addEventListener("touchend",end,{passive:true});document.addEventListen
 #ob .fld:focus-within{border-color:#0D8C5C}#ob .fld svg{flex:none;width:20px;height:20px;stroke:var(--mut);fill:none;stroke-width:2}
 #ob .fld input{flex:1;height:52px;border:0;background:none;color:var(--tx);font:inherit;font-size:16px;outline:none;padding:0}
 #ob .hint{font-size:14px;color:var(--mut);margin:4px 2px 14px}
+#ob .noacc{display:flex;align-items:center;gap:10px;margin:2px 2px 0;font-size:15px;color:var(--mut)}#ob .noacc span{flex:1}#ob .noacc a{color:#0D8C5C;font-weight:700;text-decoration:none;white-space:nowrap}
 #ob .chk{display:flex;align-items:center;gap:10px;border-radius:14px;padding:12px 14px;font-weight:600;margin-top:8px;opacity:0;transform:translateY(8px);transition:all .4s;background:rgba(13,140,92,.12);color:#0D8C5C}
 #ob .chk.bad{background:rgba(192,57,43,.12);color:var(--bad)}#ob .chk.show{opacity:1;transform:none}
 #ob .spin{flex:none;width:20px;height:20px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:obSp .8s linear infinite}@keyframes obSp{to{transform:rotate(1turn)}}
@@ -1205,6 +1206,8 @@ html:has(#ob.show),html:has(#ob.show) body{overflow:hidden}
 <div class="more" id="obEkoM"><label class="fld"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><input id="obEu" placeholder="Email ΕΚΟ" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
 <label class="fld"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><input id="obEp" type="password" placeholder="Κωδικός ΕΚΟ" autocomplete="off"></label>
 <label class="fld" id="obEcL"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg><input id="obEc" inputmode="numeric" placeholder="Αριθμός κάρτας (4 ψηφία)" autocomplete="off"></label>
+<div class="noacc"><span>Δεν έχεις λογαριασμό ΕΚΟ;</span><a href="#" id="obEkoReg">Εγγραφή στην ΕΚΟ ↗</a></div>
+<p class="hint" style="font-size:13px;margin-top:6px">Γίνεται στην εφαρμογή EKO GR με την κάρτα στόλου. Αλλιώς διάλεξε «Μετρητά»: τα καύσιμα βγαίνουν από το myDATA.</p>
 <div class="chk" id="obEcChk"></div><div id="obCards"></div></div>
 <button class="opt" data-v="cash"><span style="flex:1"><b>Μετρητά ή άλλη κάρτα</b><small>Χωρίς καρτέλα ΕΚΟ</small></span><span class="rd"></span></button>
 </div></section>
@@ -1268,6 +1271,11 @@ function cardsList(){const b=$o("obCards");
   if(st.cards.length<2){b.innerHTML="";return}
   b.innerHTML='<p class="hint" style="margin:10px 2px 8px">Βρέθηκαν '+st.cards.length+' κάρτες. Θα βλέπεις τις αγορές όλων μαζί. Πάτα μία για να την αφήσεις έξω.</p>'
     +st.cards.map((c,i)=>'<button class="opt'+(c.on?' sel':'')+'" data-i="'+i+'"><span style="flex:1"><b>'+esc(c.label)+'</b></span><span class="rd"></span></button>').join("")}
+// εγγραφή στην ΕΚΟ (Manos 11/12/2026: η σωστή εφαρμογή είναι η EKO GR): App Store ή Google Play, ανάλογα με το κινητό
+$o("obEkoReg").addEventListener("click",e=>{e.preventDefault();
+  const and=nat0.platform==="android"||(!nat0.platform&&/Android/i.test(navigator.userAgent));
+  const url=and?"https://play.google.com/store/apps/details?id=com.ekoapp.eko.gr":"https://apps.apple.com/gr/app/eko-gr/id6756071049";
+  try{window.webkit.messageHandlers.native.postMessage({a:"open",url})}catch(x){window.open(url,"_blank")}});
 $o("obCards").addEventListener("click",e=>{const x=e.target.closest(".opt");if(!x)return;const c=st.cards[+x.dataset.i];c.on=!c.on;x.classList.toggle("sel",c.on);haptic();upd()});
 function bankStep(){const c=coList()[bi],b=st.bank[c];
   $o("obBh").textContent="Σε ποια τράπεζα σε πληρώνει η "+CN[c]+";";
