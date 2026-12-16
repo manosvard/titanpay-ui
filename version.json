@@ -1,11 +1,11 @@
 {
   "android": {
-    "code": 23,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-android-23.apk",
-    "notes": "Tacho: κάρτες Παραβάσεις και Βάρδια, και μήνυμα όταν η RIO δεν στέλνει ώρες εργασίας."
+    "code": 25,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-android-25.apk",
+    "notes": "Tacho: ανανέωση κάθε 5″, ανάπαυση πρώτη, εκτίμηση ανάπαυσης όταν χάνεται το σήμα, ιστορικό 7 ημερών."
   },
   "ios": {
-    "build": 49,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-49.ipa"
+    "build": 50,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-50.ipa"
   }
 }
