@@ -284,6 +284,7 @@ function impRio(t){
       wt=old.wt;wterr=old.wterr;
     }
     S.rio={t:o.t,samples:(o.samples&&o.samples.items)||[],wt,wterr,acts};
+    rioLagLog();
     save();render();return 1;
   }catch(e){return 0}
 }
@@ -357,6 +358,17 @@ function weeklyCard(M){
   if(dd.time_left_until_new_weekly_rest_period!=null)h+='<div class="ln" style="margin-top:6px;border-top:1px solid var(--bd);padding-top:6px"><span>Ταχογράφος: μέχρι την επόμενη</span><span><b>'+hm(dd.time_left_until_new_weekly_rest_period)+'</b></span></div>';
   return h+'</div>';
 }
+// Έλεγχος καθυστέρησης RIO (16/12/2026): κάθε φορά που εμφανίζεται ΝΕΑ δραστηριότητα, γράφουμε πότε την έκανε ο ταχογράφος (start)
+// και πότε την είδε η εφαρμογή. Η εφαρμογή ρωτά κάθε 5″, άρα η διαφορά ≈ καθυστέρηση του ταχογράφου→RIO.
+function rioLagLog(){
+  try{
+    const R=S.rio,sm=R.samples.slice().sort((a,b)=>new Date(b.sample_date_time)-new Date(a.sample_date_time))[0];if(!sm)return;
+    const a=R.acts.filter(x=>x.driver_id===sm.driver_id&&x.start).map(x=>({a:x.activity_type,s:+new Date(x.start)})).sort((p,q)=>p.s-q.s).pop();if(!a)return;
+    const now=Date.now(),key=a.a+"|"+a.s,L=S.rioLag||(S.rioLag={key:"",poll:0,ev:[]});
+    if(L.key&&L.key!==key){const gap=now-L.poll;L.ev.unshift({a:a.a,s:a.s,seen:now,ok:gap<45000});L.ev=L.ev.slice(0,8)}
+    L.key=key;L.poll=now;
+  }catch(e){}
+}
 function renderW(){
   document.querySelector(".nav").style.display="none";
   const R=S.rio;
@@ -427,6 +439,13 @@ function renderW(){
     if(te)h+='<div class="ln"><span><span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:'+HAT+';margin-right:8px"></span>Ανάπαυση (εκτίμηση)</span><span><b>'+hm(te)+'</b></span></div>';
     h+='<div class="mut" style="font-size:12px;margin-top:6px">Το ριγέ = χωρίς δεδομένα από τη RIO· θεωρούμε ότι το φορτηγό ήταν σβηστό και ξεκουραζόσουν.</div></div>';
   }
+  // έλεγχος καθυστέρησης
+  {const ev=(S.rioLag&&S.rioLag.ev)||[];
+   if(ev.length){const tt=ms=>new Date(ms).toLocaleTimeString("el-GR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    h+='<div class="card"><b>Έλεγχος καθυστέρησης</b><div class="mut" style="font-size:12px;margin:4px 0 6px">Πότε άλλαξε ο ταχογράφος και πότε το είδε η εφαρμογή (ρωτά κάθε 5″).</div>';
+    for(const e of ev){const lag=Math.round((e.seen-e.s)/1000),lt=lag<90?lag+"″":Math.floor(lag/60)+"′ "+String(lag%60).padStart(2,"0")+"″";
+      h+='<div class="ln"><span>'+(ACT[e.a]||[e.a])[0]+' · ταχογράφος '+tt(e.s)+'</span><span><b>'+(e.ok?'είδαμε '+tt(e.seen)+' (+'+lt+')':'—')+'</b></span></div>'}
+    h+='</div>'}}
   // working time
   if(wt.current_daily_working_time||wt.current_weekly_working_time){
     const dur=v=>{const m=/PT(?:(\d+)H)?(?:(\d+)M)?/.exec(v||"");return m?(+m[1]||0)*60+(+m[2]||0):null};
