@@ -1,11 +1,11 @@
 {
   "android": {
-    "code": 25,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-android-25.apk",
-    "notes": "Tacho: ανανέωση κάθε 5″, ανάπαυση πρώτη, εκτίμηση ανάπαυσης όταν χάνεται το σήμα, ιστορικό 7 ημερών."
+    "code": 26,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-android-26.apk",
+    "notes": "Πιο γρήγορη ανανέωση: οι πηγές (myDATA, ΕΚΟ, Tacho, Gmail) τρέχουν παράλληλα."
   },
   "ios": {
-    "build": 50,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-50.ipa"
+    "build": 51,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-51.ipa"
   }
 }
