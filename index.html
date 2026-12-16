@@ -190,6 +190,7 @@ let ZTL={};
 const ztNm=afm=>afm===CO.T.afm?"ΤΙΤΑΝ":"ΙΝΤΕΡΜΠΕΤΟΝ";
 function ztList(G,M,own){
   const L={},td=today();
+  if(MODE==='inter')return L;// Manos 16/12: μόνο στο δικό του TITAN, όχι στο InterPay του πατέρα
   for(const pm of Object.keys(G).sort()){const g=G[pm];
     for(const it of g.items){if(it.k!=="inc"||isOwn(it.x))continue;const s=dlvSt(it.x);if(!s||(s.k!=="miss"&&s.k!=="unk"))continue;
       const x=it.x,no="ΤΠΥ "+pno(x),inf="• Εκδότης: "+ztNm(x.iss)+" (ΑΦΜ "+x.iss+")\n• Παραστατικό: "+no+"\n• Ημερομηνία: "+fd(x.d)+"\n• Ποσό: "+eur(x.g);
