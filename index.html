@@ -392,6 +392,8 @@ function renderW(){
      +'<div class="big" style="font-size:34px">'+hm(dd.remaining_current_driving_time)+'</div>';
     if(dd.duration_of_next_break_rest!=null)h+='<div class="mut">Επόμενο διάλειμμα: '+hm(dd.duration_of_next_break_rest)+'</div>';
   }
+  // η RIO στέλνει δεδομένα σε ριπές (μέτρηση 16/12: έως 7′): ειδοποίηση όταν η εικόνα μπορεί να είναι παλιά
+  if(!M.resting&&M.now-M.D>180000)h+='<div class="wr" style="margin-top:10px">⚠ Η RIO δεν έχει στείλει νέα δεδομένα εδώ και '+hm(Math.round((M.now-M.D)/60000))+'. Η κατάσταση μπορεί να έχει ήδη αλλάξει.</div>';
   h+='<div class="mut" style="font-size:12px;margin-top:8px">Τελευταία δεδομένα RIO: '+fmT(M.D)+' (πριν '+ageTxt+')'+(rioCan()?' · ζωντανή ανανέωση ανά 5″':'')+'</div></div>';
   // limits
   const maxD=(dd.maximum_daily_driving_time||9)*60;
