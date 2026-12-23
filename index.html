@@ -625,7 +625,8 @@ async function invParse(pdfjs,bytes){
 // (έως 120 μέρες). Ο πρώτος με τον αριθμό μένει στο κλειδί «afm|ΤΠΥ», οι επόμενοι χρόνοι στο «afm|ΤΠΥ|ημερομηνία».
 const YWIN=120,idDay=id=>/^[0-9a-f]{12,}$/i.test(id)?Number(BigInt("0x"+id)>>20n):0;
 // ημερομηνία αναφοράς κατάστασης: του email (D.e ή από το id του email στα κομμάτια), αλλιώς η τελευταία φόρτωση
-function dlvRef(D){if(D.e)return D.e;for(const id of Object.keys(D.parts||{})){const t=idDay(id);if(t)return new Date(t).toISOString().slice(0,10)}
+// 23/12/2026: ημερομηνία αναφοράς = η τελευταία φόρτωση της κατάστασης (όχι η ημερομηνία του email), γιατί η ΤΙΤΑΝ στέλνει καμιά φορά τις καταστάσεις μήνες αργότερα (ΤΠΥ 3142: τιμολόγιο 05/05, κατάσταση 23/12)
+function dlvRef(D){const z0=D.trips&&D.trips.length&&D.trips[D.trips.length-1];if(z0&&z0.d)return z0.d;if(D.e)return D.e;for(const id of Object.keys(D.parts||{})){const t=idDay(id);if(t)return new Date(t).toISOString().slice(0,10)}
   const z=D.trips&&D.trips[D.trips.length-1];return z?z.d:""}
 // το πιο κοντινό στοιχείο του O με αριθμό «afm|ΤΠΥ» σε ημερομηνία d (ref: ημερομηνία αναφοράς του στοιχείου)
 function nearKey(O,base,d,ref){let b=null,bd=1e9;for(const k of [base,...Object.keys(O).filter(k=>k.startsWith(base+"|"))]){const v=O[k];if(!v)continue;
@@ -692,7 +693,7 @@ async function impDlv(t){
         // Μόνο το δελτίο δεν φτάνει: ΤΠΥ 4553 (7/2026) έχει 4 μεταφορές από το πλοίο όλες με «GRBATCH01».
         const T={};for(const x of p.rows){const k=dlvTK(x);const z=T[k]=T[k]||{d:x.d,doc:x.doc,from:x.from,to:x.to,dest:x.dest,kind:x.kind,q:x.q,f:0,v:0,L:[]};z.f+=x.fare;z.v+=x.vat;z.L.push([x.fare,x.vat])}
         const tr=Object.values(T).map(z=>dlvRit({...z,f:Math.round(z.f*100)/100,v:Math.round(z.v*100)/100}));
-        const nm=f.name.match(/^Delivery_(\d+)(?:_([0-9a-f]+))?\.pdf$/i)||[],e=new Date(f.date||(nm[2]&&idDay(nm[2]))||Date.now()).toISOString().slice(0,10),key=newKey(S.dlv,afm+"|"+p.tpy,e,dlvRef);
+        const nm=f.name.match(/^Delivery_(\d+)(?:_([0-9a-f]+))?\.pdf$/i)||[],e=new Date(f.date||(nm[2]&&idDay(nm[2]))||Date.now()).toISOString().slice(0,10),pe=tr.reduce((a,z)=>z.d>a?z.d:a,"")||e,key=newKey(S.dlv,afm+"|"+p.tpy,pe,dlvRef);
         let D=S.dlv[key];
         // η ίδια κατάσταση μπορεί να έρθει σε 2 email: σε κομμάτια (5100137854: 1.644,63 + 407,06) ή ξανά ολόκληρη (ΤΠΥ 4123, 7176, 10175, 10782).
         // Κάθε κομμάτι έχει «υπογραφή» (φορτώσεις|κόμιστρα|ΦΠΑ): ίδια υπογραφή = ξανασταλμένο, δεν προστίθεται δεύτερη φορά.
@@ -757,7 +758,7 @@ const PROD=t=>t.replace(/gray cement bulk/i,"Φαιό τσιμέντο χύμα"
 function ivLine(t){
   const u=upA(t),mm=t.match(/(\d{2})\.(\d{4})\s*$/),mo=mm?MN[+mm[1]-1]:"";
   if(/ΡΗΤΡΑ ΜΕΤΑΦΟΡ/.test(u))return{k:"trc",l:"Ρήτρα μεταφοράς",t:/READY MIX/.test(u)?"ready mix":""};
-  if(/ΡΗΤΡΑ/.test(u))return{k:"fuel",l:"Ρήτρα καυσίμου",t:mm?GMN[+mm[1]-1]:t.replace(/^\s*ρήτρα\s+(καυσίμου|πετρελαίου)\s*/i,"").replace(/\s+/g," ").trim()};
+  if(/ΡΗΤΡΑ/.test(u))return{k:"fuel",l:"Ρήτρα καυσίμου",t:mm?(GMN.find(m=>t.includes(m))||GMN[+mm[1]-1]):(t.replace(/^\s*ρήτρα\s+(καυσίμου|πετρελαίου)\s*/i,"").replace(/\s+/g," ").trim())};
   if(/ΔΙΑΦΟΡ\S*\s+ΚΑΥΣΙΜ/.test(u))return{k:"fuel",l:"Διαφορά καυσίμου",t:t.replace(/^.*?καυσίμου\s*/i,"").trim()};
   if(/ΑΠΟΖΗΜ/.test(u))return{k:"comp",l:"Αποζημίωση",t:t.replace(/^[\s:]*αποζημ\S*\s*\.?\s*/i,"").replace(/\s+/g," ").trim()};
   if(/ΜΕΤΑΦΟΡ|TRANSFER|SALES|CEMENT|ΤΣΙΜΕΝΤ|ΑΔΡΑΝ|ΑΣΒΕΣΤ/.test(u)){
