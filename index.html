@@ -178,7 +178,7 @@ function render(){
   h+='</div>'+ztCard()+(pays.length?payCard(g,net,f,M,pays):'')+'<div class="card"><b>Παραστατικά</b>';
   g.items.sort((a,b)=>a.x.d.localeCompare(b.x.d)).forEach(it=>{
     const dv=it.k==="inc"&&dlvOf(it.x),op=dv&&dlvOpen===it.id;
-    h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+ivHead(it)+(it.st==="p"?'<span class="mut"> · έκτακτο, δεν υπολογίζεται</span>':'')+(dv?dlvLine({...it.x,id:it.id}):'')+(it.k==="inc"&&!isOwn(it.x)?dlvChip(it.x):'')+ztBtn('d|'+it.id)+(own.length?payBadge(it,M,pays.length>0,late,g.p):'')+'</span><span'+(dv?' style="white-space:nowrap"':'')+'>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>'+(dv?dlvBtn({...it.x,id:it.id}):'');
+    h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+ivHead(it)+(it.st==="p"?'<span class="mut"> · έκτακτο, δεν υπολογίζεται</span>':'')+(dv?dlvLine({...it.x,id:it.id}):'')+(it.k==="inc"&&!isOwn(it.x)?dlvChip(it.x):'')+ztBtn('d|'+it.id)+ztBtn('i|'+it.id)+(own.length?payBadge(it,M,pays.length>0,late,g.p):'')+'</span><span'+(dv?' style="white-space:nowrap"':'')+'>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>'+(dv?dlvBtn({...it.x,id:it.id}):'');
     if(op)h+=dlvBox(it.x);
   });
   $("main").innerHTML=h+'</div>'+unpaidCard(G,M,own)+ritCard(g)+fuelCards(g)+cdCard();
@@ -193,7 +193,10 @@ function ztList(G,M,own){
   const L={},td=today();
   if(MODE==='inter')return L;// Manos 16/12: μόνο στο δικό του TITAN, όχι στο InterPay του πατέρα
   for(const pm of Object.keys(G).sort()){const g=G[pm];
-    for(const it of g.items){if(it.k!=="inc"||isOwn(it.x))continue;const s=dlvSt(it.x);if(!s||(s.k!=="miss"&&s.k!=="unk"))continue;
+    for(const it of g.items){if(it.k!=="inc"||isOwn(it.x))continue;
+      if(invMiss(it.x)){const x=it.x,no="ΤΠΥ "+pno(x);
+        L["i|"+it.id]={to:"d",t:"Τιμολόγιο "+no,sub:ztNm(x.iss)+" · "+eur(x.g),subj:"Αίτημα αποστολής τιμολογίου "+no,line:"• Εκδότης: "+ztNm(x.iss)+" (ΑΦΜ "+x.iss+")\n• Παραστατικό: "+no+"\n• Ημερομηνία: "+fd(x.d)+"\n• Ποσό: "+eur(x.g)+ztMe(x.cp),what:"το τιμολόγιο (PDF)"};continue}
+      const s=dlvSt(it.x);if(!s||(s.k!=="miss"&&s.k!=="unk"))continue;
       const x=it.x,no="ΤΠΥ "+pno(x),inf="• Εκδότης: "+ztNm(x.iss)+" (ΑΦΜ "+x.iss+")\n• Παραστατικό: "+no+"\n• Ημερομηνία: "+fd(x.d)+"\n• Ποσό: "+eur(x.g)+ztMe(x.cp);
       L["d|"+it.id]=s.k==="miss"
         ?{to:"d",t:"Κατάσταση παραδόσεων "+no,sub:ztNm(x.iss)+" · "+eur(x.g),subj:"Αίτημα αποστολής κατάστασης παραδόσεων "+no,line:inf,what:"την κατάσταση παραδόσεων"}
@@ -736,10 +739,13 @@ function dlvSt(x){
   if(fr&&x.d>=fr&&n>7)return {k:"unk",n};
   return null;
 }
+// 23/12/2026 (Manos «Ναι»): υπάρχει κατάσταση παραδόσεων αλλά όχι το email του τιμολογίου (Invoice PDF) → λείπει το τιμολόγιο. Μόνο μετά την πρώτη ημερομηνία που έχουμε email τιμολογίων και >7 μέρες.
+function invMiss(x){if(!x||!dlvOf(x)||tinvOf(x))return false;const fr=Object.values(S.tinv).map(i=>i.d).filter(Boolean).sort()[0];return !!fr&&x.d>=fr&&dDays(x.d,today())>7}
 const dsNice=t=>/^ΡΗΤΡΑ ΜΕΤΑΦΟΡΑΣ/.test(t)?"Ρήτρα μεταφοράς ready mix":t.replace(/\s+/g," ");
 const dsOf=I=>[...new Set(I.ds.map(dsNice))].join(" · ");
 const chip=(c,t)=>'<br><span class="chip '+c+'">'+t+'</span>';
 function dlvChip(x){const s=dlvSt(x);if(!s)return"";
+  if(invMiss(x))return chip("cr","⚠ Λείπει το τιμολόγιο (PDF)")+(s.k==="diff"?chip("cr","⚠ Η κατάσταση γράφει "+eur(s.s)+" ("+(s.df>0?"+":"−")+eur(Math.abs(s.df))+")"):"");
   if(s.k==="ok")return dlvParts(s.D)>1?chip("cok","✓ Από "+dlvParts(s.D)+" αρχεία, ίδιο ποσό με το τιμολόγιο"):"";
   if(s.k==="diff")return chip("cr","⚠ Η κατάσταση γράφει "+eur(s.s)+" ("+(s.df>0?"+":"−")+eur(Math.abs(s.df))+")");
   if(s.k==="none")return"";// το είδος (ρήτρα/αποζημίωση) φαίνεται ήδη στην ετικέτα (ivKind)
@@ -1030,6 +1036,7 @@ function alerts(){
       for(const pm of Object.keys(G).sort()){const g=G[pm];
         for(const it of g.items){if(it.k!=="inc"||isOwn(it.x))continue;const s=dlvSt(it.x);if(!s)continue;
           if(s.k==="miss")add("dm|"+it.id,"Λείπει κατάσταση παραδόσεων",nm+" ΤΠΥ "+pno(it.x)+" ("+eur(it.x.g)+", "+fd(it.x.d)+"): "+dsOf(s.I),it.x.d);
+          if(invMiss(it.x))add("im|"+it.id,"Λείπει το τιμολόγιο (PDF)",nm+" ΤΠΥ "+pno(it.x)+" ("+eur(it.x.g)+", "+fd(it.x.d)+"): υπάρχει κατάσταση παραδόσεων αλλά όχι το email του τιμολογίου",it.x.d);
           if(s.k==="diff")add("dd|"+it.id+"|"+Math.round(s.s*100),"Η κατάσταση διαφέρει από το τιμολόγιο",nm+" ΤΠΥ "+pno(it.x)+": κατάσταση "+eur(s.s)+", τιμολόγιο "+eur(it.x.g),it.x.d)}
         if(!own.length)continue;
         const pays=own.filter(([no])=>g.items.some(it=>M.R[it.id]&&M.R[it.id].no===no)),PI=payIssues(g,M,pays);
