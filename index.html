@@ -168,14 +168,16 @@ function render(){
   if(pays.length&&(PI.miss.length||PI.wrong.length))h+='<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(220,60,50,.12);color:var(--bad);font-size:14px"><b>⚠ '+(PI.miss.length?'Λείπει πληρωμή':'Πληρώθηκε λάθος ποσό')+'</b><br>'
     +[PI.miss.length?'Δεν είναι σε κανένα σημείωμα: '+PI.miss.map(it=>pno(it.x)+' ('+eur(it.x.g)+')').join(', ')+'.':'',...PI.wrong.map(it=>pno(it.x)+': πληρώθηκε '+eur(Math.abs(M.R[it.id].a))+' αντί '+eur(it.x.g)+'.')].filter(Boolean).join(' ')+'</div>';
   else if(PI.later.length)h+='<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(230,150,20,.12);color:var(--wr);font-size:14px"><b>Πληρώθηκαν αργότερα</b><br>'+PI.later.map(it=>pno(it.x)+' στις '+fd(M.R[it.id].d)).join(', ')+' (αναμενόταν '+fd(g.p)+'). Το ποσό είναι σωστό.</div>';
-  else if(late)h+='<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(220,60,50,.12);color:var(--bad);font-size:14px"><b>⚠ Δεν βρέθηκε πληρωμή</b><br>Η πληρωμή της '+fd(g.p)+' δεν υπάρχει στα σημειώματα πληρωμής.'+ztBtn('p|'+cur)+'</div>';
+  else if(late){const BN=bankNoNote(g);
+    if(BN&&BN.c)h+='<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(230,150,20,.12);color:var(--wr);font-size:14px"><b>🏦 Πληρώθηκε, λείπει το σημείωμα</b><br>Στην τράπεζα μπήκαν '+eur(BN.c.a)+' ('+bTm(BN.c)+'), αλλά δεν ήρθε σημείωμα πληρωμής για την '+fd(g.p)+'.'+ztBtn('p|'+cur)+'</div>';
+    else h+='<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(220,60,50,.12);color:var(--bad);font-size:14px"><b>⚠ Δεν βρέθηκε πληρωμή</b><br>Η πληρωμή της '+fd(g.p)+' δεν υπάρχει στα σημειώματα πληρωμής'+(BN?' και δεν φαίνεται πίστωση της εταιρείας στην τράπεζα':'')+'.'+ztBtn('p|'+cur)+'</div>'}
   h+=dlvWarn(g);
   if(pend)h+='<div class="wr">Τα τιμολόγια του μήνα δεν έχουν εκδοθεί ακόμα. Τα ποσά παραπάνω είναι μόνο οι κρατήσεις που υπάρχουν μέχρι τώρα.</div>';
   else if(part)h+='<div class="wr">Ο μήνας τιμολόγησης μόλις ξεκίνησε και μπορεί να λείπουν τιμολόγια. Το ποσό δεν είναι τελικό.</div>';
   if(src==="n")h+='<div class="mut" style="margin-top:8px">Τα πετρέλαια πληρώνονται με μετρητά, χωρίς κρατήσεις. Τα δικά σου τιμολόγια (ΤΠΥΜ) προστίθενται και πληρώνονται 3 μήνες μετά.</div>';
   else if(src==="x")h+='<div class="wr">⚠ Τα πετρέλαια είναι εκτίμηση από το myDATA ('+eur(g.fuel)+'). Δεν έχουν φορτωθεί συναλλαγές ΕΚΟ.</div>';
   else if(src==="e")h+='<div class="mut" style="margin-top:8px">Πετρέλαια: αυτόματα από την κάρτα ΕΚΟ ('+mlab(wm)+')'+(open?' · ο μήνας δεν έχει κλείσει, το ποσό δεν είναι τελικό':'')+'</div>';
-  h+='</div>'+ztCard()+(pays.length?payCard(g,net,f,M,pays):'')+'<div class="card"><b>Παραστατικά</b>';
+  h+='</div>'+ztCard()+unkCard()+(pays.length?payCard(g,net,f,M,pays):'')+'<div class="card"><b>Παραστατικά</b>';
   g.items.sort((a,b)=>a.x.d.localeCompare(b.x.d)).forEach(it=>{
     const dv=it.k==="inc"&&dlvOf(it.x),op=dv&&dlvOpen===it.id;
     h+='<div class="ln i'+(it.st==="p"?' x':'')+'"'+(dv?' onclick="dlvT(\''+it.id+'\')"':'')+'><span>'+ivHead(it)+(it.st==="p"?'<span class="mut"> · έκτακτο, δεν υπολογίζεται</span>':'')+(dv?dlvLine({...it.x,id:it.id}):'')+(it.k==="inc"&&!isOwn(it.x)?dlvChip(it.x):'')+ztBtn('d|'+it.id)+ztBtn('i|'+it.id)+(own.length?payBadge(it,M,pays.length>0,late,g.p):'')+'</span><span'+(dv?' style="white-space:nowrap"':'')+'>'+(it.k==="inc"?'+':'−')+eur(it.x.g)+'</span></div>'+(dv?dlvBtn({...it.x,id:it.id}):'');
@@ -216,6 +218,13 @@ function ztAll(to){const K=Object.keys(ZTL).filter(k=>ZTL[k].to===to),A=K.map(k=
   ztOpen(ZT_TO[to],A.length===1?A[0].subj:"Αίτημα αποστολής χαρτιών που λείπουν ("+A.length+")",
     "Καλημέρα σας,\n\nδεν έχω λάβει στο email μου τα παρακάτω:\n\n"+A.map((o,i)=>(i+1)+") "+o.what+"\n"+o.line).join("\n\n")+"\n\nΠαρακαλώ να μου τα αποστείλετε.\n\nΕυχαριστώ,\n"+ZT_SIG)}
 const ztBtn=k=>ZTL[k]?'<br><span class="ztb" onclick="ztGo(\''+k+'\',event)">✉ Ζήτησέ το</span>':"";
+// 23/12/2026: PDF από @titan.gr που δεν αναγνωρίστηκε ή δεν διαβάστηκε σωστά (π.χ. άλλαξε η μορφή). Μόνο στο TITAN του Manos.
+function unkList(){return MODE==="inter"?[]:Object.entries(S.unk||{}).filter(([,u])=>!u.x).sort((a,b)=>b[1].d-a[1].d)}
+function unkOk(){for(const u of Object.values(S.unk||{}))u.x=1;save();render()}
+function unkCard(){const L=unkList();if(!L.length)return"";
+  return '<div class="card" style="border:1px solid var(--bad)"><b>⚠ PDF από την ΤΙΤΑΝ που δεν διαβάστηκε ('+L.length+')</b>'+L.slice(0,5).map(([k,u])=>'<div class="ln i"><span>'+esc(u.sj||u.fn||"PDF")+'<br><span class="mut">'+esc(fd(new Date(u.d).toISOString().slice(0,10)))+(u.fn&&u.sj?' · '+esc(u.fn):'')+' · '+esc(u.why)+'</span></span></div>').join("")
+   +(L.length>5?'<div class="mut">… και άλλα '+(L.length-5)+'</div>':'')
+   +'<div class="mut" style="margin:8px 0 4px">Μπορεί να άλλαξε η μορφή των PDF ή να είναι άσχετο αρχείο. Άνοιξέ το στο Gmail και πες το στον Claude αν χρειάζεται.</div><div class="ztb ztw" onclick="unkOk()">✓ Το είδα</div></div>'}
 function ztCard(){const K=Object.keys(ZTL);if(!K.length)return"";
   const nd=K.filter(k=>ZTL[k].to==="d").length,np=K.length-nd;
   return '<div class="card"><b>📄 Χαρτιά που λείπουν ('+K.length+')</b>'+K.map(k=>'<div class="ln i"><span>'+esc(ZTL[k].t)+'<br><span class="mut">'+esc(ZTL[k].sub)+' · προς '+(ZTL[k].to==="p"?'pay.dep':'Frontzou')+'</span></span><span class="ztb" onclick="ztGo(\''+k+'\',event)">✉</span></div>').join("")
@@ -546,7 +555,7 @@ function impEko(t){
   }catch(e){return 0}
 }
 // ---- Καταστάσεις παραδόσεων (PDF από το Gmail μέσω του Apps Script, βλ. TitanPay/gmail-script) ----
-S.dlv=S.dlv||{};S.dlvSeen=S.dlvSeen||{};S.pay=S.pay||{};S.bank=S.bank||{};S.tinv=S.tinv||{};let dlvOpen=null,dlvAllOpen=false;
+S.dlv=S.dlv||{};S.dlvSeen=S.dlvSeen||{};S.unk=S.unk||{};S.pay=S.pay||{};S.bank=S.bank||{};S.tinv=S.tinv||{};let dlvOpen=null,dlvAllOpen=false;
 // S.dv 2 (10/12/2026): φόρτωση = δελτίο+ημερομηνία+τόνοι και ρήτρα ανά φόρτωση. Οι καταστάσεις που διαβάστηκαν πριν ξαναδιαβάζονται
 // μία φορά: σβήνουμε μόνο το «τις έχουμε δει» των Delivery_ και ζητάμε ξανά μήνα-μήνα (S.rf) από τον μήνα της παλιότερης.
 // Ως τότε μένουν τα παλιά στοιχεία· η πρώτη που ξανάρχεται αντικαθιστά την παλιά (D.re), δεν προστίθεται.
@@ -697,15 +706,20 @@ async function impDlv(t){
   for(const f of files){
     try{
       const bin=atob(f.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+      const f0=f.name,flag=why=>{S.unk[f0]={d:f.date||Date.now(),fn:f.fn||"",sj:f.sj||"",why}};// 23/12: PDF της ΤΙΤΑΝ που δεν αναγνωρίστηκε/δεν διαβάστηκε → κάρτα + ειδοποίηση
       if(/^Unk_/.test(f.name)){
         // PDF από @titan.gr με άγνωστο θέμα/όνομα: το ξεχωρίζουμε από το περιεχόμενο και το περνάμε σαν να είχε το σωστό όνομα
         const um=f.name.match(/^Unk_([0-9a-f]+)_(\d+)\.pdf$/i)||[],k=await pdfKind(lib,u);S.dlvSeen[f.name]=f.date||Date.now();
-        if(!k||!um[1])continue;
+        if(!k||!um[1]){flag("δεν αναγνωρίστηκε το είδος του (ούτε κατάσταση, ούτε τιμολόγιο, ούτε σημείωμα πληρωμής)");continue}
         f.name=k==="P"?"Pay_"+um[1]+"_u"+um[2]+".pdf":k==="I"?"Inv_0_"+um[1]+".pdf":"Delivery_0_"+um[1]+".pdf";
       }
-      if(/^Pay_/.test(f.name)){const q=await payParse(lib,u);if(q.no&&q.ln.length){S.pay[q.no]={afm:q.afm,d:q.d||new Date(f.date||Date.now()).toISOString().slice(0,10),tot:q.tot!=null?q.tot:Math.round(q.ln.reduce((a,l)=>a+l.a,0)*100)/100,ln:q.ln};n++}S.dlvSeen[f.name]=f.date||Date.now();continue}
-      if(/^Inv_/.test(f.name)){const q=await invParse(lib,u);if(q.afm&&q.tpy){const fd0=q.d||new Date(f.date||Date.now()).toISOString().slice(0,10);S.tinv[newKey(S.tinv,q.afm+"|"+q.tpy,fd0,t=>t.d)]={sap:q.sap,d:q.d,g:q.g,ds:q.ds};n++}S.dlvSeen[f.name]=f.date||Date.now();continue}
+      if(/^Pay_/.test(f.name)){const q=await payParse(lib,u);if(!(q.no&&q.ln.length))flag("δεν διαβάστηκε το σημείωμα πληρωμής");if(q.no&&q.ln.length){S.pay[q.no]={afm:q.afm,d:q.d||new Date(f.date||Date.now()).toISOString().slice(0,10),tot:q.tot!=null?q.tot:Math.round(q.ln.reduce((a,l)=>a+l.a,0)*100)/100,ln:q.ln};n++}S.dlvSeen[f.name]=f.date||Date.now();continue}
+      if(/^Inv_/.test(f.name)){const q=await invParse(lib,u);if(!(q.afm&&q.tpy))flag("δεν διαβάστηκε το τιμολόγιο (ΑΦΜ/ΤΠΥ)");if(q.afm&&q.tpy){const fd0=q.d||new Date(f.date||Date.now()).toISOString().slice(0,10);S.tinv[newKey(S.tinv,q.afm+"|"+q.tpy,fd0,t=>t.d)]={sap:q.sap,d:q.d,g:q.g,ds:q.ds};n++}S.dlvSeen[f.name]=f.date||Date.now();continue}
       const p=await dlvParse(lib,u);
+      {const rs=Math.round(p.rows.reduce((a,x)=>a+x.fare+x.vat,0)*100)/100;
+        // κενές καταστάσεις (μόνο ρήτρα / μηδενικές) είναι φυσιολογικές· ΤΠΥ χωρίς αριθμό έχουν 3 παλιές καταστάσεις του 3/2025 → ειδοποιούμε μόνο για πρόσφατες
+        if(!p.tpy&&dDays(new Date(f.date||Date.now()).toISOString().slice(0,10),today())<=45)flag("δεν διαβάστηκε ο αριθμός ΤΠΥ της κατάστασης");
+        else if(p.tot&&p.tot.sum!=null&&Math.abs(rs-p.tot.sum)>0.15)flag("το σύνολο που διάβασα ("+eur(rs)+") διαφέρει από το σύνολο του PDF ("+eur(p.tot.sum)+")")}
       const afm=/ΤΙΤΑΝ|TITAN/.test(p.co)?CO.T.afm:/ΙΝΤΕΡΜΠΕΤΟΝ|INTERBETON/.test(p.co)?CO.I.afm:"";
       if(afm&&p.tpy&&p.rows.length){
         // Μία φόρτωση = γραμμές με ίδιο δελτίο, ημερομηνία και τόνους (dlvTK). Από τα δρομολόγια 10/2025 η ΤΙΤΑΝ γράφει κάτω από
@@ -984,6 +998,12 @@ function bankMatch(){
 function bankPrune(){const B=bankMatch(),u={};for(const c of Object.values(B))u[c.id]=1;
   for(const [id,c] of Object.entries(S.bank))if(c.acc&&!accOk(c.acc)||!u[id]&&!/ZP\d|TIT|TSIMENT|INTER|ΤΙΤΑΝ|ΙΝΤΕΡ/i.test(c.r)&&dDays(c.d,today())>15)delete S.bank[id]}
 // κατάσταση ενός σημειώματος: ok / amt (άλλο ποσό) / soon (η μέρα δεν ήρθε) / wait (έως 3 μέρες) / miss / null (δεν ελέγχεται)
+// 23/12/2026: δεν υπάρχει σημείωμα πληρωμής για τη μέρα πληρωμής g.p: υπάρχει πίστωση της εταιρείας στην τράπεζα γύρω από αυτή τη μέρα;
+// null = η τράπεζα δεν μπορεί να απαντήσει (δεν ελέγχεται / η πληρωμή είναι πριν από τις ειδοποιήσεις), αλλιώς {c: πίστωση ή null}
+function bankNoNote(g){if(!ACCS()||(S.gsv||1)<4||g.p<BANK_FROM)return null;
+  const B=bankMatch(),used={};for(const c of Object.values(B))used[c.id]=1;const re=tab==="I"?/INTER|ΙΝΤΕΡ/i:/TIT|ΤΙΤΑΝ/i;
+  const L=Object.entries(S.bank||{}).filter(([id,c])=>!used[id]&&(!c.acc||accOk(c.acc))&&re.test(c.r||"")&&dDays(g.p,c.d)>=-3&&dDays(g.p,c.d)<=10).sort((a,b)=>a[1].d.localeCompare(b[1].d));
+  return {c:L.length?L[0][1]:null,n:L.length}}
 function bankSt(no,p,B){if(!ACCS())return null;const c=B[no];if(c)return {k:Math.abs(c.a-p.tot)<0.01?"ok":"amt",c};
   if((S.gsv||1)<4||p.d<BANK_FROM)return null;const n=dDays(p.d,today());return {k:n<0?"soon":n<=3?"wait":"miss",n}}
 const bTm=c=>fd(c.d).slice(0,5)+(c.tm?' '+c.tm:'');
@@ -1060,12 +1080,13 @@ function alerts(){
         for(const it of PI.miss)add("pm|"+it.id,"Λείπει πληρωμή",nm+": το "+pno(it.x)+" ("+eur(it.x.g)+") δεν είναι σε κανένα σημείωμα πληρωμής",g.p);
         for(const it of PI.wrong)add("pw|"+it.id,"Πληρώθηκε λάθος ποσό",nm+" "+pno(it.x)+": πληρώθηκε "+eur(Math.abs(M.R[it.id].a))+" αντί "+eur(it.x.g),g.p);
         // δεν ήρθε κανένα σημείωμα για πληρωμή που έπρεπε να έχει γίνει πριν από 5+ μέρες (μόνο από τον πρώτο μήνα με σημειώματα)
-        if(!pays.length&&g.inc>0&&Date.parse(g.p)>=Date.parse(own[0][1].d)-5*864e5&&dDays(g.p,td)>5)add("pl|"+t+"|"+pm,"Δεν ήρθε πληρωμή",nm+": η πληρωμή της "+fd(g.p)+" δεν βρέθηκε σε σημείωμα πληρωμής",g.p);
+        if(!pays.length&&g.inc>0&&Date.parse(g.p)>=Date.parse(own[0][1].d)-5*864e5&&dDays(g.p,td)>5){const BN=bankNoNote(g);add("pl|"+t+"|"+pm,BN&&BN.c?"Πληρώθηκε, λείπει το σημείωμα":"Δεν ήρθε πληρωμή",BN&&BN.c?nm+": στην τράπεζα μπήκαν "+eur(BN.c.a)+" ("+bTm(BN.c)+"), αλλά δεν ήρθε σημείωμα πληρωμής για την "+fd(g.p):nm+": η πληρωμή της "+fd(g.p)+" δεν βρέθηκε σε σημείωμα πληρωμής"+(BN?" και δεν φαίνεται πίστωση στην τράπεζα":""),g.p)}
         for(const [no,p] of pays){const b=bankSt(no,p,BK);if(!b)continue;
           if(b.k==="amt")add("ba|"+no,"Άλλο ποσό στην τράπεζα",nm+": μπήκαν "+eur(b.c.a)+" αντί "+eur(p.tot)+" ("+bTm(b.c)+")",p.d);
           if(b.k==="miss")add("bm|"+no,"Δεν μπήκαν στην τράπεζα",nm+": "+eur(p.tot)+" από το σημείωμα της "+fd(p.d)+" ("+b.n+" μέρες)",p.d)}
       }
     }
+    for(const [k,u] of unkList())add("uk|"+k,"PDF της ΤΙΤΑΝ που δεν διαβάστηκε",(u.sj||u.fn||"PDF")+": "+u.why,new Date(u.d).toISOString().slice(0,10));
   }catch(e){}finally{tab=keep}
   return Object.values(out);
 }
@@ -1136,7 +1157,8 @@ async function gmailLocal(tok,q){
           const name=nameOf[k](fn,msg.id,nf++);
           if(seen[name]||skip[name])continue;seen[name]=1;if(k!=="X")done[msg.id]=1;
           const a=await gApi(tok,"messages/"+msg.id+"/attachments/"+pt.body.attachmentId);
-          files.push({name,date:Number(m.internalDate),b64:g64(a.data)});
+          const sh=((m.payload&&m.payload.headers)||[]).find(h=>/^subject$/i.test(h.name));
+          files.push({name,date:Number(m.internalDate),b64:g64(a.data),fn,sj:sh?String(sh.value).slice(0,80):""});
         }
       }
       token=r.nextPageToken||"";
