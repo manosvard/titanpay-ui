@@ -665,6 +665,17 @@ function dlvQ(){
   const skip=Object.keys(S.dlvSeen).filter(n=>!after||S.dlvSeen[n]>=Date.parse(after.replace(/\//g,"-"))).join(",");
   return (after?"&after="+encodeURIComponent(after):"")+(skip?"&skip="+encodeURIComponent(skip):"");
 }
+// τι είναι ένα PDF από το περιεχόμενό του (όχι από το όνομα/θέμα): P σημείωμα πληρωμής, D κατάσταση παραδόσεων, I τιμολόγιο, αλλιώς ""
+async function pdfKind(lib,u){
+  try{const doc=await lib.getDocument({data:u.slice(),verbosity:0,isEvalSupported:false}).promise;let t="";
+    for(let pn=1;pn<=Math.min(doc.numPages,2);pn++){const tc=await (await doc.getPage(pn)).getTextContent();t+=tc.items.map(i=>i.str).join("")}
+    t=t.replace(/\s+/g,"");
+    if(/ΕΝΗΜΕΡΩΣΗΠΛΗΡΩΜΗΣ/.test(t))return "P";
+    if(/ΑΝΑΛΥΤΙΚΗΚΑΤΑΣΤΑΣΗΠΑΡΑΔΟΣΕΩΝ/.test(t))return "D";
+    if(/ΤΙΜΟΛΟΓΙΟΠΑΡΟΧΗΣΥΠΗΡΕΣΙΩΝ/.test(t)&&/ΑΡΙΘΜΟΣΕΓΓΡΑΦΗΣSAP/.test(t))return "I";
+  }catch(e){}
+  return "";
+}
 async function impDlv(t){
   const r=JSON.parse(t);
   if(r.error==="key")return -1;
@@ -677,7 +688,7 @@ async function impDlv(t){
   // script v6: καταστάσεις με το id του email (κομμάτια / ξανασταλμένες) + τιμολόγια «Invoices» → μία φορά 12 μήνες, μήνα μήνα (βλ. dlvQ)
   // ο έλεγχος της «Σύνδεσης με Google» (S.gv, 9/12/2026) ολοκληρώθηκε και καταργήθηκε· σβήνουμε ό,τι έμεινε αποθηκευμένο
   if(S.gv)delete S.gv;
-  if((r.v||1)>=6&&(S.gsv||1)<6){S.rf=mAdd(today().slice(0,7),-12);S.rfReq=""}
+  if(((r.v||1)>=6&&(S.gsv||1)<6)||((r.v||1)>=7&&(S.gsv||1)<7)){S.rf=mAdd(today().slice(0,7),-12);S.rfReq=""}
   else if(S.rf&&S.rfReq===S.rf&&!r.more){const n=mAdd(S.rf,1);S.rf=n>today().slice(0,7)?"":n;if(!S.rf)S.payAll=true}
   S.rfReq="";S.gsv=r.v||1;
   if(Array.isArray(r.bank)){for(const b of r.bank){if(!b||!b.id)continue;if(b.a>0&&b.d)S.bank[b.id]={d:b.d,tm:b.tm||"",a:b.a,acc:b.acc||"",r:String(b.r||"").slice(0,120)};S.dlvSeen["Bank_"+b.id]=b.date||Date.now()}bankPrune()}
@@ -686,6 +697,12 @@ async function impDlv(t){
   for(const f of files){
     try{
       const bin=atob(f.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+      if(/^Unk_/.test(f.name)){
+        // PDF από @titan.gr με άγνωστο θέμα/όνομα: το ξεχωρίζουμε από το περιεχόμενο και το περνάμε σαν να είχε το σωστό όνομα
+        const um=f.name.match(/^Unk_([0-9a-f]+)_(\d+)\.pdf$/i)||[],k=await pdfKind(lib,u);S.dlvSeen[f.name]=f.date||Date.now();
+        if(!k||!um[1])continue;
+        f.name=k==="P"?"Pay_"+um[1]+"_u"+um[2]+".pdf":k==="I"?"Inv_0_"+um[1]+".pdf":"Delivery_0_"+um[1]+".pdf";
+      }
       if(/^Pay_/.test(f.name)){const q=await payParse(lib,u);if(q.no&&q.ln.length){S.pay[q.no]={afm:q.afm,d:q.d||new Date(f.date||Date.now()).toISOString().slice(0,10),tot:q.tot!=null?q.tot:Math.round(q.ln.reduce((a,l)=>a+l.a,0)*100)/100,ln:q.ln};n++}S.dlvSeen[f.name]=f.date||Date.now();continue}
       if(/^Inv_/.test(f.name)){const q=await invParse(lib,u);if(q.afm&&q.tpy){const fd0=q.d||new Date(f.date||Date.now()).toISOString().slice(0,10);S.tinv[newKey(S.tinv,q.afm+"|"+q.tpy,fd0,t=>t.d)]={sap:q.sap,d:q.d,g:q.g,ds:q.ds};n++}S.dlvSeen[f.name]=f.date||Date.now();continue}
       const p=await dlvParse(lib,u);
@@ -703,14 +720,14 @@ async function impDlv(t){
         // παλιά ανάγνωση (πριν το S.dv 2): ξαναγράφεται ολόκληρη με την πρώτη κατάσταση που ξανάρχεται
         if(D&&D.re){D.trips=[];D.parts={};delete D.re}
         if(D&&!D.parts)D.parts={v5:dlvSig(D.trips)};
-        if(!D)D=S.dlv[key]={sap:nm[1]||"",e,truck:p.truck,tot:p.tot,parts:{},trips:[]};
+        if(!D)D=S.dlv[key]={sap:+nm[1]?nm[1]:"",e,truck:p.truck,tot:p.tot,parts:{},trips:[]};
         const sg=dlvSig(tr);
         if(!Object.values(D.parts).includes(sg)){
           D.parts[nm[2]||"v5"]=sg;const M={};for(const z of D.trips)M[dlvTK(z)]={...z};
           // κομμάτι σε άλλο email: αν η φόρτωση και η ρήτρα της ήρθαν χωριστά, ενώνονται εδώ
           for(const z of tr){const k=dlvTK(z),o=M[k];if(o){const L=[...(o.L||(o.r!=null?[[Math.round((o.f-o.r)*100)/100,Math.round((o.v-o.rv)*100)/100],[o.r,o.rv]]:[[o.f,o.v]])),...(z.L||[[z.f,z.v]])];M[k]=dlvRit({...o,f:Math.round((o.f+z.f)*100)/100,v:Math.round((o.v+z.v)*100)/100,L})}else M[k]=z}
           for(const z of Object.values(M))delete z.L;
-          D.trips=Object.values(M).sort((a,b)=>a.d.localeCompare(b.d));if(!D.truck)D.truck=p.truck;if(!D.sap)D.sap=nm[1]||"";
+          D.trips=Object.values(M).sort((a,b)=>a.d.localeCompare(b.d));if(!D.truck)D.truck=p.truck;if(!D.sap)D.sap=+nm[1]?nm[1]:"";
         }
         n++;
       }
@@ -1058,6 +1075,9 @@ const JOBS={};// ---- Gmail απευθείας («Σύνδεση με Google», 
 const GQ={D:'from:titan.gr subject:"Deliveries to vendors" has:attachment filename:pdf',
   P:'from:titan.gr subject:(Αναγγελίας Πληρωμής) has:attachment filename:pdf',
   I:'from:titan.gr subject:"Invoices to vendors" has:attachment filename:pdf',
+  // 23/12/2026: ΟΛΑ τα PDF από @titan.gr, όποιο θέμα/όνομα κι αν έχουν (π.χ. απάντηση της κας Φροντζού με συνημμένο «5100284065_GR01_….pdf»)·
+  // τι είναι το PDF το αποφασίζει το περιεχόμενό του (pdfKind), όχι το θέμα ή το όνομα
+  X:'from:titan.gr has:attachment filename:pdf',
   B:'from:IBankV2Email@piraeusbank.gr "Μεταβολή στο Υπόλοιπο" -subject:ΑΓΟΡΑ -subject:ΑΝΑΛΗΨΗ -subject:ΕΞΕΡΧΟΜΕΝΟ -subject:ΕΞΟΦΛΗΣΗ -subject:ΠΡΟΜΗΘΕΙΑ'};
 const G_MAX=25,G_MAXB=300,G_ACC="678";
 const g64=s=>{s=String(s||"").replace(/-/g,"+").replace(/_/g,"/");return s+"===".slice((s.length+3)%4)};
@@ -1096,22 +1116,25 @@ async function gmailLocal(tok,q){
   const skip={};String(p.get("skip")||"").split(",").forEach(s=>{if(s)skip[s]=1});
   const files=[],seen={};let more=false;
   const nameOf={D:(fn,id)=>fn.replace(/\.pdf$/i,"")+"_"+id+".pdf",P:(fn,id,n)=>"Pay_"+id+"_"+n+".pdf",
-    I:(fn,id)=>fn.replace(/^Invoice_/i,"Inv_").replace(/\.pdf$/i,"")+"_"+id+".pdf"};
-  for(const [k,fre] of [["D",/^Delivery_\d+\.pdf$/i],["P",/Αναγγελίας Πληρωμής.*\.pdf$/i],["I",/^Invoice_\d+\.pdf$/i]]){
+    I:(fn,id)=>fn.replace(/^Invoice_/i,"Inv_").replace(/\.pdf$/i,"")+"_"+id+".pdf",
+    X:(fn,id,n)=>"Unk_"+id+"_"+n+".pdf"};
+  const done={};// email που έδωσαν ήδη αρχεία στα 3 πρώτα περάσματα: το 4ο (X) δεν τα ξαναπαίρνει
+  for(const [k,fre] of [["D",/^Delivery_\d+\.pdf$/i],["P",/Αναγγελίας Πληρωμής.*\.pdf$/i],["I",/^Invoice_\d+\.pdf$/i],["X",/\.pdf$/i]]){
     let token="";
     do{
       if(more)break;
       const r=await gApi(tok,"messages?maxResults=100&q="+encodeURIComponent(GQ[k]+when)+(token?"&pageToken="+encodeURIComponent(token):""));
       for(const msg of r.messages||[]){
-        if(skip[msg.id])continue;
+        if(skip[msg.id]||(k==="X"&&done[msg.id]))continue;
         if(files.length>=G_MAX){more=true;break}
         const m=await gApi(tok,"messages/"+msg.id+"?format=full");
         let nf=0;
         for(const pt of gFlat(m.payload)){
           const fn=pt.filename||"";
           if(!fre.test(fn)||!pt.body||!pt.body.attachmentId)continue;
+          if(k==="X"&&pt.body.size>4e6)continue;
           const name=nameOf[k](fn,msg.id,nf++);
-          if(seen[name]||skip[name])continue;seen[name]=1;
+          if(seen[name]||skip[name])continue;seen[name]=1;if(k!=="X")done[msg.id]=1;
           const a=await gApi(tok,"messages/"+msg.id+"/attachments/"+pt.body.attachmentId);
           files.push({name,date:Number(m.internalDate),b64:g64(a.data)});
         }
@@ -1136,7 +1159,7 @@ async function gmailLocal(tok,q){
     }
     tk=r.nextPageToken||"";
   }while(tk&&nb<G_MAXB);
-  return JSON.stringify({v:6,files,more,bank,bankInfo:info,src:"app"});
+  return JSON.stringify({v:7,files,more,bank,bankInfo:info,src:"app"});
 }
 // για Android/iOS: επιστρέφει το JSON ή «ERR:<μήνυμα>» (π.χ. ERR:auth όταν έληξε το token)
 // Η σελίδα φέρνει και περνά η ίδια μήνα-μήνα ό,τι λείπει (S.rf: 12 μήνες την πρώτη φορά, S.dlvMore: κι άλλα), για έως G_LOOP.
@@ -1145,7 +1168,7 @@ async function gmailLocal(tok,q){
 const G_LOOP=120000;
 async function gmailLocalJob(tok,q){
   let j;try{j=await gmailLocal(tok,q)}catch(e){return "ERR:"+(e&&e.message||e)}
-  const t0=Date.now(),stub=()=>{S.rfReq="";return JSON.stringify({v:6,files:[],more:!!S.dlvMore,bank:[],src:"app"})};
+  const t0=Date.now(),stub=()=>{S.rfReq="";return JSON.stringify({v:7,files:[],more:!!S.dlvMore,bank:[],src:"app"})};
   try{
     for(;;){
       if(await impDlv(j)===-1)return stub();
