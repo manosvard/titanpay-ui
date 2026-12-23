@@ -318,7 +318,7 @@ function renderE(){
   {const a=document.activeElement;if(a&&(a.id==="eF"||a.id==="eT")&&$("eL")){ePend=true;return}}
   document.querySelector(".nav").style.display="none";
   if(!eInit){eInit=true;eF=today().slice(0,7)+"-01";eT=today()}
-  $("main").innerHTML=ekoCard()+cheapCard()+txCard();
+  $("main").innerHTML=ekoCard()+cheapCard()+stationCard()+txCard();
 }
 
 function impRio(t){
@@ -536,6 +536,30 @@ function cheapCard(){
     h+='</div>';
   }
   return h+'<div class="mut" style="margin-top:8px;font-size:12px">Μέση τιμή ανά λίτρο χωρίς ΦΠΑ, σταθμισμένη με τα λίτρα κάθε πρατηρίου.</div></div>';
+}
+// Κατάταξη πρατηρίων (23/12/2026): κάθε αγορά συγκρίνεται με τον μέσο όρο του μήνα της (σταθμισμένο, χωρίς ΦΠΑ), ώστε να φύγει η
+// κίνηση της αγοράς από μήνα σε μήνα. Η διαφορά του πρατηρίου = μέση διαφορά των αγορών του, σταθμισμένη με τα λίτρα, σε λεπτά με ΦΠΑ.
+// Μετράνε μόνο μήνες όπου έγινε γέμισμα σε 2+ πρατήρια (αλλιώς η διαφορά είναι πάντα 0). Τελευταίοι έως 6 τέτοιοι μήνες.
+function stationCard(){
+  const tx=(S.ekoTx||[]).filter(x=>x.loc&&x.q>0&&x.n>0);
+  const fm=x=>athD(x.d).slice(0,7),mo={};
+  for(const x of tx){const o=mo[fm(x)]||(mo[fm(x)]={n:0,q:0,s:new Set()});o.n+=x.n;o.q+=x.q;o.s.add(x.loc)}
+  const ms=Object.keys(mo).filter(k=>mo[k].s.size>1).sort().slice(-6);
+  if(!ms.length)return"";
+  const St={};
+  for(const x of tx){
+    const k=fm(x);if(!ms.includes(k))continue;
+    const a=mo[k].n/mo[k].q,o=St[x.loc]||(St[x.loc]={w:0,q:0,c:0});
+    o.w+=(x.n/x.q-a)*x.q;o.q+=x.q;o.c++;
+  }
+  const L=Object.entries(St).map(([k,o])=>({k,d:o.w/o.q*1.24*100,q:o.q,c:o.c})).sort((a,b)=>b.d-a.d);
+  const fl=v=>(v>=0?"+":"−")+Math.abs(v).toLocaleString("el-GR",{minimumFractionDigits:1,maximumFractionDigits:1})+" λ.";
+  let h='<div class="card"><b>Πρατήρια · '+(ms.length===1?mlab(ms[0]):"τελευταίοι "+ms.length+" μήνες")+'</b>';
+  for(const o of L){
+    const few=o.c<3,col=few?"var(--mut)":o.d>=3?"var(--bad)":o.d<=-1?"var(--ac)":"var(--mut)";
+    h+='<div class="ln" style="align-items:flex-start;gap:10px"><span style="min-width:0"><b>'+esc(o.k)+'</b><br><span class="mut" style="font-size:12px">'+lt(o.q)+' · '+o.c+' '+(o.c===1?'αγορά':'αγορές')+(few?' · λίγα δεδομένα':'')+'</span></span><span style="white-space:nowrap;color:'+col+'"><b>'+fl(o.d)+'</b></span></div>';
+  }
+  return h+'<div class="mut" style="margin-top:8px;font-size:12px">Διαφορά από τον μέσο όρο του μήνα, σε λεπτά ανά λίτρο με ΦΠΑ, σταθμισμένη με τα λίτρα. Κόκκινο μόνο από 3 αγορές και πάνω. Δείχνει πού πληρώσαμε, όχι την τιμή στο ράφι του πρατηρίου.</div></div>';
 }
 function wmOf(pm){let [y,m]=pm.split("-").map(Number);m-=3;if(m<1){m+=12;y--}return y+"-"+String(m).padStart(2,"0")}
 function impEko(t){
