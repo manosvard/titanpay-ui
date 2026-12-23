@@ -187,19 +187,20 @@ function render(){
 // Παραλήπτες από τα πραγματικά email (Gmail 16/12): καταστάσεις/τιμολόγια στέλνει η m.frontzou, σημειώματα πληρωμής το pay.dep.
 const ZT_TO={d:"m.frontzou@titan.gr",p:"pay.dep@titan.gr"},ZT_SIG="Βαρδαλαχάκης";
 let ZTL={};
+const ztMe=a=>a?"\n• ΑΦΜ προμηθευτή (δικό μου): "+a:"";
 const ztNm=afm=>afm===CO.T.afm?"ΤΙΤΑΝ":"ΙΝΤΕΡΜΠΕΤΟΝ";
 function ztList(G,M,own){
   const L={},td=today();
   if(MODE==='inter')return L;// Manos 16/12: μόνο στο δικό του TITAN, όχι στο InterPay του πατέρα
   for(const pm of Object.keys(G).sort()){const g=G[pm];
     for(const it of g.items){if(it.k!=="inc"||isOwn(it.x))continue;const s=dlvSt(it.x);if(!s||(s.k!=="miss"&&s.k!=="unk"))continue;
-      const x=it.x,no="ΤΠΥ "+pno(x),inf="• Εκδότης: "+ztNm(x.iss)+" (ΑΦΜ "+x.iss+")\n• Παραστατικό: "+no+"\n• Ημερομηνία: "+fd(x.d)+"\n• Ποσό: "+eur(x.g);
+      const x=it.x,no="ΤΠΥ "+pno(x),inf="• Εκδότης: "+ztNm(x.iss)+" (ΑΦΜ "+x.iss+")\n• Παραστατικό: "+no+"\n• Ημερομηνία: "+fd(x.d)+"\n• Ποσό: "+eur(x.g)+ztMe(x.cp);
       L["d|"+it.id]=s.k==="miss"
         ?{to:"d",t:"Κατάσταση παραδόσεων "+no,sub:ztNm(x.iss)+" · "+eur(x.g),subj:"Αίτημα αποστολής κατάστασης παραδόσεων "+no,line:inf,what:"την κατάσταση παραδόσεων"}
         :{to:"d",t:"Κατάσταση ή τιμολόγιο "+no,sub:ztNm(x.iss)+" · "+eur(x.g),subj:"Αίτημα αποστολής παραστατικού "+no,line:inf,what:"το τιμολόγιο (PDF) και την κατάσταση παραδόσεων, αν υπάρχει"}}
     if(own.length&&!g.items.some(it=>M.R[it.id])&&g.inc>0&&g.p<=own[own.length-1][1].d&&Date.parse(g.p)>=Date.parse(own[0][1].d)-5*864e5&&dDays(g.p,td)>5){
       const afm=CO[tab].afm;
-      L["p|"+pm]={to:"p",t:"Σημείωμα πληρωμής "+fd(g.p),sub:ztNm(afm),subj:"Αίτημα αποστολής σημειώματος αναγγελίας πληρωμής "+fd(g.p),line:"• Εταιρεία: "+ztNm(afm)+" (ΑΦΜ "+afm+")\n• Ημερομηνία πληρωμής: "+fd(g.p),what:"το σημείωμα αναγγελίας πληρωμής"}}}
+      L["p|"+pm]={to:"p",t:"Σημείωμα πληρωμής "+fd(g.p),sub:ztNm(afm),subj:"Αίτημα αποστολής σημειώματος αναγγελίας πληρωμής "+fd(g.p),line:"• Εταιρεία: "+ztNm(afm)+" (ΑΦΜ "+afm+")\n• Ημερομηνία πληρωμής: "+fd(g.p)+ztMe((g.items.find(it=>it.x.cp&&!isOwn(it.x))||{x:{}}).x.cp),what:"το σημείωμα αναγγελίας πληρωμής"}}}
   return L;
 }
 function ztOpen(to,subj,body){
