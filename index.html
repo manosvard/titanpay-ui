@@ -257,7 +257,7 @@ function ekoCard(){
   if(!S.ekoTx||!S.ekoTx.length)return"";
   const td=today(),mo=td.slice(0,7);let dv=0,dq=0,mv=0,mq=0,dn=0,mn=0;
   for(const x of S.ekoTx){const d=athD(x.d);if(d===td){dv+=x.v;dq+=x.q;dn++}if(d.slice(0,7)===mo){mv+=x.v;mq+=x.q;mn++}}
-  let h='<div class="card"><b>Κάρτα ΕΚΟ</b>'
+  let h='<div class="card"><div class="bigrow"><b>Κάρτα ΕΚΟ</b>'+EYE+'</div>'
    +'<div class="ln"><span>Σήμερα ('+dn+')</span><span>'+eur(dv)+' · '+lt(dq)+'</span></div>'
    +'<div class="ln"><span>'+mlab(mo)+' ('+mn+')</span><span>'+eur(mv)+' · '+lt(mq)+'</span></div>';
   if(S.lim&&S.lim.length){
