@@ -371,40 +371,75 @@ function rioModel(R){
   const lastW=gaps.filter(g=>(g.e-g.s)>=1440*60000).pop()||null;
   return{now,sm,dd,acts,mg,L0,D,live,resting,restStart,restMin,gapRest:resting&&L0.a!=="RESTING",lastW,tsS,est:resting&&now-D>R_EST};
 }
-function dailyCard(M){
-  const dd=M.dd;let h='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>Ημερήσια ανάπαυση</b>'+(M.resting&&(M.gapRest||M.est)?'<span class="kd" style="background:rgba(251,191,36,.15);color:var(--wr)">≈ εκτίμηση</span>':'')+'</div>';
+// ---- Tacho (24/12/2026, επιλογή Manos «Β3»): μία μεγάλη απάντηση, όρια όπως στον ταχογράφο, ανάπαυση ----
+// Ό,τι μετριέται με ρολόι (οδήγηση που τρέχει, διάλειμμα, εβδομαδιαία προθεσμία) προχωρά από τη στιγμή του δείγματος RIO, ώστε η καθυστέρηση της RIO να μη φαίνεται.
+const tM=(M)=>{const d=M.dd,ai=d.additional_information||{};
+  const drv=!M.resting&&M.L0.a==="DRIVING",addD=drv?Math.max(0,(M.now-Math.max(M.tsS,M.L0.src==="a"?M.L0.s:M.tsS))/60000):0;
+  return{d,ai,addD,drv,wk:d.time_left_until_new_weekly_rest_period!=null?d.time_left_until_new_weekly_rest_period-(M.now-M.tsS)/60000:null}};
+function heroCard(M,cur){
+  const dd=M.dd,sm=M.sm,T=tM(M),est=M.resting&&(M.gapRest||M.est);
+  const curA=M.resting?"RESTING":M.L0.a,act=ACT[curA]||[curA||"—","#8b95a5"];
+  let lab,big,sub="",pc=null;
   if(M.resting){
-    const m=M.restMin,rem=Math.max(0,660-m),pc=Math.min(100,Math.round(m/660*100));
-    if(m>=660)h+='<div class="mut" style="margin-top:8px">Η ημερήσια ανάπαυση ολοκληρώθηκε</div><div class="big" style="font-size:36px">✓ '+hm(m)+'</div>';
-    else h+='<div class="mut" style="margin-top:8px">Μένουν για πλήρη 11ω ανάπαυση</div><div class="big" style="font-size:42px">'+hm(rem)+'</div>';
-    h+='<div style="height:10px;border-radius:5px;background:var(--bd);margin:8px 0 4px;overflow:hidden"><div style="height:100%;width:'+pc+'%;background:var(--ac)"></div></div><div class="mut" style="font-size:12px">'+hm(m)+' από 11ω · ξεκίνησε '+fmT(M.restStart)+'</div>';
-    const r9=Math.max(0,540-m);
-    h+='<div style="border-top:1px solid var(--bd);margin-top:10px;padding-top:6px">'
-     +'<div class="ln"><span>Μειωμένη 9ω</span><span><b>'+(m>=540?'✓':'σε '+hm(r9)+' · '+fmT(M.now+r9*60000))+'</b></span></div>'
-     +'<div class="ln"><span>Κανονική 11ω</span><span><b>'+(m>=660?'✓':fmT(M.now+rem*60000))+'</b></span></div>'
-     +(dd.number_of_used_reduced_daily_rest_periods!=null?'<div class="ln"><span>Μειωμένες που χρησιμοποιήθηκαν</span><span><b>'+dd.number_of_used_reduced_daily_rest_periods+' από 3</b></span></div>':'')+'</div>';
-    h+='<div class="mut" style="font-size:12px;margin-top:6px">'+(M.gapRest?'Δεν έρχονται δεδομένα από '+fmT(M.D)+' · θεωρούμε ότι το φορτηγό είναι σβηστό και ξεκουράζεσαι.':'Ανάπαυση από τον ταχογράφο, από '+fmT(M.D))+'</div>';
+    const m=M.restMin,need=dd.minimum_daily_rest||660;
+    if(m<45){
+      let rem=45-m;if(dd.remaining_time_of_current_break_rest!=null&&M.L0.a==="RESTING"&&!M.gapRest)rem=dd.remaining_time_of_current_break_rest-(M.now-M.tsS)/60000;
+      rem=Math.max(0,rem);lab="Για να συνεχίσεις την οδήγηση, μένουν";big=hm(rem);sub="από διάλειμμα 45′ · έτοιμος "+fmT(M.now+rem*60000);pc=(45-rem)/45*100;
+    }else if(m<need){const rem=need-m;lab="Για ημερήσια ανάπαυση "+Math.round(need/60)+"ω, μένουν";big=hm(rem);sub="ξεκίνησε "+fmT(M.restStart)+" · έτοιμη "+fmT(M.now+rem*60000);pc=m/need*100}
+    else if(m<1440){lab="Η ημερήσια ανάπαυση ολοκληρώθηκε";big="✓ "+hm(m);sub="ανάπαυση από "+fmT(M.restStart)}
+    else{const rem=Math.max(0,2700-m);lab="Εβδομαδιαία ανάπαυση σε εξέλιξη";big=m>=2700?"✓ "+hm(m):hm(rem);sub=m>=2700?"Κανονική 45ω ολοκληρώθηκε":"μειωμένη 24ω ✓ · κανονική 45ω έτοιμη "+fmT(M.now+rem*60000);pc=Math.min(100,m/2700*100)}
+  }else if(curA==="DRIVING"&&dd.remaining_current_driving_time!=null){
+    const rem=Math.max(0,dd.remaining_current_driving_time-T.addD);lab="Μέχρι το διάλειμμα μένουν";big=hm(rem);
+    sub="οδηγείς εδώ και "+hm(cur)+(dd.duration_of_next_break_rest!=null?" · διάλειμμα "+hm(dd.duration_of_next_break_rest):"");
   }else{
-    h+='<div class="mut" style="margin-top:8px">Ο οδηγός είναι σε δραστηριότητα</div>';
-    if(dd.time_left_until_new_daily_rest_period!=null)h+='<div class="ln"><span>Μέχρι την επόμενη ημερήσια ανάπαυση</span><span><b>'+hm(dd.time_left_until_new_daily_rest_period)+'</b></span></div>';
-    if(dd.minimum_daily_rest!=null)h+='<div class="ln"><span>Ελάχιστη ημερήσια</span><span><b>'+hm(dd.minimum_daily_rest)+'</b></span></div>';
+    lab=act[0]+" · εδώ και";big=hm(cur);
+    if(dd.remaining_current_driving_time!=null)sub="μένουν "+hm(dd.remaining_current_driving_time)+" οδήγησης ως το διάλειμμα";
   }
+  let h='<div class="card" style="text-align:center;padding:18px 14px"><div class="mut" style="font-size:14px"><span style="display:inline-block;width:14px;height:14px;border-radius:7px;background:'+act[1]+';vertical-align:middle;margin-right:8px"></span>'+act[0]+(M.resting&&M.restMin<45?" · διάλειμμα":"")
+   +(est?'<span class="kd" style="background:rgba(251,191,36,.15);color:var(--wr);margin-left:8px">≈ εκτίμηση</span>':'')+'</div>'
+   +'<div class="mut" style="margin-top:12px;font-size:14px">'+lab+'</div><div class="big" style="font-size:56px;line-height:1.1">'+big+'</div><div class="mut" style="font-size:13px">'+sub+'</div>';
+  if(pc!=null)h+='<div style="height:12px;border-radius:6px;background:var(--bd);margin:10px 0 2px;overflow:hidden"><div style="height:100%;width:'+Math.max(2,Math.min(100,pc))+'%;background:var(--ac)"></div></div>';
+  if(!M.resting&&M.now-M.D>180000)h+='<div class="wr" style="margin-top:10px">⚠ Η RIO δεν έχει στείλει νέα δεδομένα εδώ και '+hm(Math.round((M.now-M.D)/60000))+'. Η κατάσταση μπορεί να έχει ήδη αλλάξει.</div>';
+  if(M.resting&&M.gapRest)h+='<div class="mut" style="font-size:12px;margin-top:8px">Δεν έρχονται δεδομένα από '+fmT(M.D)+' · θεωρούμε ότι το φορτηγό είναι σβηστό και ξεκουράζεσαι.</div>';
+  const ageSec=Math.round((M.now-M.D)/1000),ageTxt=ageSec<90?ageSec+"″":hm(Math.round(ageSec/60));
+  return h+'<div class="mut" style="font-size:12px;margin-top:8px">Τελευταία δεδομένα RIO: '+fmT(M.D)+' (πριν '+ageTxt+')'+(rioCan()?' · ζωντανή ανανέωση ανά 5″':'')+'</div></div>';
+}
+function lim(label,used,rem){const max=used+rem,pc=max>0?Math.max(0,Math.min(100,used/max*100)):0;
+  return '<div style="margin-top:12px"><div style="display:flex;justify-content:space-between"><span>'+label+'</span><b>'+hm(used)+'</b></div>'
+   +'<div style="height:10px;border-radius:5px;background:var(--bd);margin:6px 0 3px;overflow:hidden"><div style="height:100%;width:'+pc+'%;background:'+(rem<=0?'var(--bad)':rem<=30?'var(--wr)':'#4f8cff')+'"></div></div>'
+   +'<div class="mut" style="font-size:12px">μένουν '+hm(rem)+' από '+hm(max)+'</div></div>';}
+function limitsCard(M){
+  const dd=M.dd,T=tM(M),a=T.addD;let h='';
+  if(dd.continuous_driving_time!=null&&dd.remaining_current_driving_time!=null){
+    const brk=M.resting&&M.restMin>=45,u0=brk?0:dd.continuous_driving_time+a,r0=brk?(dd.duration_of_next_driving_period||270):Math.max(0,dd.remaining_current_driving_time-a);
+    h+=lim("Συνεχόμενη οδήγηση",u0,r0)}
+  if(dd.current_daily_driving_time!=null){const u=dd.current_daily_driving_time+a;h+=lim("Οδήγηση σήμερα",u,Math.max(0,(dd.maximum_daily_driving_time?dd.maximum_daily_driving_time*60:540)-u))}
+  if(dd.current_weekly_driving_time!=null&&dd.remaining_driving_time_of_current_week!=null)h+=lim("Οδήγηση εβδομάδας",dd.current_weekly_driving_time+a,Math.max(0,dd.remaining_driving_time_of_current_week-a));
+  if(dd.cumulated_driving_time_previous_and_current_week!=null){const u=dd.cumulated_driving_time_previous_and_current_week+a;h+=lim("Οδήγηση 2 εβδομάδων",u,Math.max(0,5400-u))}
+  return h?'<div class="card" style="padding-top:4px">'+h+'</div>':'';
+}
+function restCard(M){
+  const dd=M.dd,T=tM(M),ai=T.ai;let h='<div class="card"><b>Ανάπαυση</b>';
+  const nd=dd.minimum_daily_rest;
+  if(nd!=null)h+='<div class="ln" style="margin-top:4px"><span>Ημερήσια ανάπαυση σήμερα</span><span style="color:var(--ac)"><b>'+(nd<=540?'αρκεί 9ω':nd>=660?'χρειάζεσαι 11ω':hm(nd))+'</b></span></div>';
+  if(ai.remaining_reduced_daily_rest_periods!=null)h+='<div class="ln"><span>Μειωμένες 9ω που σου μένουν</span><span><b>'+ai.remaining_reduced_daily_rest_periods+'</b> από 3</span></div>';
+  const oc=["open_compensation_in_the_last_week","open_compensation_in_week_before_last","open_compensation_in_2nd_week_before_last"].map(k=>dd[k]);
+  if(oc.some(x=>x!=null)){const tot=oc.reduce((p,x)=>p+(x||0),0);
+    h+='<div class="ln"><span>Χρωστάς από μειωμένη εβδομαδιαία</span><span style="'+(tot>0?'color:var(--wr)':'color:var(--ac)')+'"><b>'+(tot>0?hm(tot):'τίποτα ✓')+'</b></span></div>'
+     +(tot>0?'<div class="mut" style="font-size:12px">πρόσφατη εβδομάδα '+hm(oc[0]||0)+' · προηγούμενη '+hm(oc[1]||0)+' · πριν από αυτήν '+hm(oc[2]||0)+'</div>':'')}
+  if(T.wk!=null&&!(M.resting&&M.restMin>=1440)){const mw=dd.minimum_weekly_rest;
+    h+='<div class="ln"><span>Επόμενη εβδομαδιαία σε</span><span><b>'+hm(T.wk)+'</b></span></div>'
+     +'<div class="mut" style="font-size:12px;text-align:right">ως '+fmT(M.now+T.wk*60000)+'</div>';
+    if(mw!=null)h+='<div class="ln"><span>Τότε αρκεί</span><span style="color:var(--ac)"><b>'+(mw<=1440?'24ω (μειωμένη)':mw>=2700?'45ω (κανονική)':hm(mw))+'</b></span></div>'
+     +(mw<=1440?'<div class="mut" style="font-size:12px">Αν κάνεις μειωμένη, συμπλήρωσε τις υπόλοιπες 21ω μέσα σε 3 εβδομάδες (κανονισμός).</div>':'');}
   return h+'</div>';
 }
-function weeklyCard(M){
-  const dd=M.dd;let h='<div class="card"><b>Εβδομαδιαία ανάπαυση</b>';
-  if(M.resting&&M.restMin>=1440){
-    const m=M.restMin,rem=Math.max(0,2700-m);
-    h+='<div class="mut" style="margin-top:8px">Σε εξέλιξη · ≈ εκτίμηση</div><div class="big" style="font-size:36px">'+(m>=2700?'✓ '+hm(m):hm(rem))+'</div><div class="mut">'+(m>=2700?'Κανονική 45ω ολοκληρώθηκε':'μένουν για κανονική 45ω (έτοιμη '+fmT(M.now+rem*60000)+')')+'</div>'
-     +'<div class="ln" style="margin-top:6px"><span>Μειωμένη 24ω</span><span><b>✓</b></span></div><div class="ln"><span>Ξεκίνησε</span><span><b>'+fmT(M.restStart)+'</b></span></div>';
-  }else if(M.lastW){
-    const w=M.lastW,len=(w.e-w.s)/3600000,dl=w.e+144*3600000,left=(dl-M.now)/60000;
-    h+='<div class="ln" style="margin-top:6px"><span>Τελευταία ('+(len>=45?'κανονική 45ω+':'μειωμένη 24ω+')+')</span><span><b>'+fmT(w.s)+' → '+fmT(w.e)+'</b></span></div>'
-     +'<div class="ln"><span>Η επόμενη πρέπει να αρχίσει ως</span><span style="'+(left<1440?'color:var(--wr)':'')+'"><b>'+fmT(dl)+'</b></span></div>'
-     +'<div class="mut" style="font-size:12px">μένουν '+hm(left)+' · ≈ εκτίμηση από τις ώρες χωρίς δεδομένα</div>';
-  }else h+='<div class="mut" style="margin-top:8px">Δεν βρέθηκε ανάπαυση 24ω+ στις τελευταίες 7 ημέρες.</div>';
-  if(dd.time_left_until_new_weekly_rest_period!=null)h+='<div class="ln" style="margin-top:6px;border-top:1px solid var(--bd);padding-top:6px"><span>Ταχογράφος: μέχρι την επόμενη</span><span><b>'+hm(dd.time_left_until_new_weekly_rest_period)+'</b></span></div>';
-  return h+'</div>';
+function tenCard(M){
+  const dd=M.dd,ai=(dd.additional_information||{}),u=dd.number_of_times_9h_daily_driving_times_exceeded,r=ai.remaining_10h_driving_times;
+  if(u==null&&r==null)return"";
+  return '<div class="card"><b>Οδήγηση 10ω</b>'
+   +(u!=null?'<div class="ln" style="margin-top:4px"><span>Έχεις κάνει αυτή την εβδομάδα</span><span><b>'+u+'</b></span></div>':'')
+   +(r!=null?'<div class="ln"><span>Σου μένουν</span><span><b>'+r+'</b>'+(u!=null?' από '+(u+r):'')+'</span></div>':'')+'</div>';
 }
 // Έλεγχος καθυστέρησης RIO (16/12/2026): κάθε φορά που εμφανίζεται ΝΕΑ δραστηριότητα, γράφουμε πότε την έκανε ο ταχογράφος (start)
 // και πότε την είδε η εφαρμογή. Η εφαρμογή ρωτά κάθε 5″, άρα η διαφορά ≈ καθυστέρηση του ταχογράφου→RIO.
@@ -425,31 +460,11 @@ function renderW(){
     return;
   }
   const M=rioModel(R),sm=M.sm,dd=M.dd,sh=sm.eu_shift_times,wt=R.wt.find(x=>x.driver_id===sm.driver_id)||{};
-  const ageSec=Math.round((M.now-M.D)/1000),ageTxt=ageSec<90?ageSec+"″":hm(Math.round(ageSec/60));
-  const curA=M.resting?"RESTING":M.L0.a,act=ACT[curA]||[curA||"—","#8b95a5"];
   let cur;
   if(M.resting)cur=M.restMin;
   else if(M.L0.src==="a")cur=(M.now-M.L0.s)/60000;
   else cur=(dd.current_duration_of_selected_activity||0)+(M.now-M.tsS)/60000;
-  let h=dailyCard(M)+weeklyCard(M);
-  h+='<div class="card"><div class="mut">Τώρα</div>'
-   +'<div style="display:flex;align-items:center;gap:10px;margin:4px 0"><span style="width:14px;height:14px;border-radius:7px;background:'+act[1]+'"></span><span style="font-size:22px;font-weight:700">'+act[0]+'</span>'
-   +'<span class="mut">· '+hm(cur)+(M.resting&&M.gapRest?' (εκτίμηση)':'')+'</span></div>';
-  if(!M.resting&&dd.remaining_current_driving_time!=null&&sm.activity_type===curA){
-    h+='<div class="mut" style="margin-top:10px">Μένει οδήγηση μέχρι το επόμενο διάλειμμα</div>'
-     +'<div class="big" style="font-size:34px">'+hm(dd.remaining_current_driving_time)+'</div>';
-    if(dd.duration_of_next_break_rest!=null)h+='<div class="mut">Επόμενο διάλειμμα: '+hm(dd.duration_of_next_break_rest)+'</div>';
-  }
-  // η RIO στέλνει δεδομένα σε ριπές (μέτρηση 16/12: έως 7′): ειδοποίηση όταν η εικόνα μπορεί να είναι παλιά
-  if(!M.resting&&M.now-M.D>180000)h+='<div class="wr" style="margin-top:10px">⚠ Η RIO δεν έχει στείλει νέα δεδομένα εδώ και '+hm(Math.round((M.now-M.D)/60000))+'. Η κατάσταση μπορεί να έχει ήδη αλλάξει.</div>';
-  h+='<div class="mut" style="font-size:12px;margin-top:8px">Τελευταία δεδομένα RIO: '+fmT(M.D)+' (πριν '+ageTxt+')'+(rioCan()?' · ζωντανή ανανέωση ανά 5″':'')+'</div></div>';
-  // limits
-  const maxD=(dd.maximum_daily_driving_time||9)*60;
-  h+='<div class="card"><b>Οδήγηση</b>';
-  if(dd.current_daily_driving_time!=null)h+=bar("Σήμερα",dd.current_daily_driving_time,maxD,dd.remaining_driving_time_on_current_shift);
-  if(dd.current_weekly_driving_time!=null)h+=bar("Αυτή την εβδομάδα",dd.current_weekly_driving_time,56*60,dd.remaining_driving_time_of_current_week);
-  if(dd.cumulated_driving_time_previous_and_current_week!=null)h+=bar("Δύο εβδομάδες",dd.cumulated_driving_time_previous_and_current_week,90*60,dd.remaining_2_weeks_driving_time);
-  h+='</div>';
+  let h=heroCard(M,cur)+limitsCard(M)+restCard(M)+tenCard(M);
   // infringements
   const inf=(sm.eu_infringements||[]).filter(x=>x.level!=="INFO");
   if(inf.length){
