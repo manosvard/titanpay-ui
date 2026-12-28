@@ -375,7 +375,7 @@ window.ecoIn=function(j){
     if(Array.isArray(j.debts))e.debts=j.debts;
     if(Array.isArray(j.fees))e.fees=j.fees;
     if(Array.isArray(j.plates))for(const p of j.plates)if(!e.pl.some(x=>x.p===p))e.pl.push({p,on:true});
-    e.upd=j.t||new Date().toISOString();save();if(tab==="O")renderO();ecoRefresh();
+    if(j.diag!==undefined)e.diag=j.diag;e.upd=j.t||new Date().toISOString();save();if(tab==="O")renderO();ecoRefresh();
   }catch(x){}
 };
 function ecoAddMan(){
@@ -417,6 +417,7 @@ function renderO(){
   e.man.forEach((x,i)=>{h+='<div class="ln"><span>'+esc(x.l)+' · '+(x.m?ECO_MN[x.m-1]+' ':'κάθε μήνα ')+'στις '+x.d+'</span><span><b>'+ecoEur(x.a)+'</b> <span onclick="ecoDelMan('+i+')" style="cursor:pointer;margin-left:6px">🗑</span></span></div>'});
   h+='<div style="display:grid;grid-template-columns:2fr 1fr;gap:6px;margin-top:8px"><input id="eo_l" placeholder="Τι (π.χ. ΕΦΚΑ)" style="font-size:15px;padding:6px"><input id="eo_a" inputmode="decimal" placeholder="Ποσό €" style="font-size:15px;padding:6px"><input id="eo_d" inputmode="numeric" placeholder="Μέρα (1-31)" style="font-size:15px;padding:6px"><input id="eo_m" inputmode="numeric" placeholder="Μήνας (1-12) ή κενό" style="font-size:15px;padding:6px"></div><button onclick="ecoAddMan()" style="margin-top:8px;width:100%">＋ Πρόσθεσε</button></div>';
   h+='<div class="mut" style="text-align:center;font-size:12px">'+(e.upd?'Οφειλές ΑΑΔΕ: ενημερώθηκε '+new Date(e.upd).toLocaleString("el-GR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):'Οφειλές ΑΑΔΕ: δεν έχουν διαβαστεί')+'</div>';
+  if(e.diag)h+='<div class="mut" style="text-align:center;font-size:11px;margin-top:6px">Διάγνωση: '+esc(e.diag)+'</div>';
   $("main").innerHTML=h;
 }
 function renderE(){
