@@ -343,11 +343,11 @@ function ecoRow(x){
 }
 function ecoSum(it){let r=0,e=0;for(const x of it){if(x.t==="r")r+=x.a;else e+=x.a}return{r,e,all:r+e}}
 async function ecoVeh(p){
-  const e=S.eco,v=e.vi[p];if(v&&Date.now()-v.t<20*3600000)return;
+  const e=S.eco,v=e.vi[p];if(v&&v.mk!==undefined&&Date.now()-v.t<20*3600000)return;
   try{
     const r=await fetch("https://opencar.data.gov.gr/api/v1/vehicles/"+encodeURIComponent(p));
     if(!r.ok)return;const j=await r.json();
-    e.vi[p]={t:Date.now(),kteo:j.kteo_next_due||"",ins:j.is_insured||"",st:j.vehicle_status||"",km:j.odometer_km||0};
+    e.vi[p]={t:Date.now(),mk:((j.make||"")+(j.model&&!String(j.make||"").includes(j.model)?" "+j.model:"")).trim(),ty:j.vehicle_type||"",kteo:j.kteo_next_due||"",ins:j.is_insured||"",st:j.vehicle_status||"",km:j.odometer_km||0};
     save();if(tab==="O")renderO();
   }catch(x){}
 }
@@ -406,7 +406,7 @@ function renderO(){
   if(!e.pl.length)h+='<div class="mut" style="margin:6px 0">Πρόσθεσε πινακίδα για να δεις ΚΤΕΟ και ασφάλιση.</div>';
   e.pl.forEach((p,i)=>{
     const v=e.vi[p.p]||{},ins=e.ins[p.p]||{};
-    h+='<div style="border-top:1px solid var(--bd);padding:8px 0;margin-top:8px"><div class="ln"><b>'+esc(p.p)+'</b><span class="mut" onclick="ecoTogPl('+i+')" style="cursor:pointer">'+(p.on===false?'☐ δεν μετρά':'☑ μετρά')+'</span></div>'
+    h+='<div style="border-top:1px solid var(--bd);padding:8px 0;margin-top:8px"><div class="ln"><b>'+esc(p.p)+'</b>'+'<span class="mut" style="font-size:12px;flex:1;margin:0 8px">'+esc((v.mk||"")+(v.ty?" · "+v.ty.toLowerCase():"")||(/^Ρ-/.test(p.p)?"Ρυμουλκούμενο":""))+'</span><span class="mut" onclick="ecoTogPl('+i+')" style="cursor:pointer">'+(p.on===false?'☐ δεν μετρά':'☑ μετρά')+'</span></div>'
      +'<div class="ln"><span class="mut">Επόμενο ΚΤΕΟ</span><span>'+(v.kteo?ecoDmy(v.kteo):"—")+'</span></div>'
      +'<div class="ln"><span class="mut">Ασφαλισμένο (gov.gr)</span><span>'+(v.ins||"—")+'</span></div>'
      +'<div class="ln"><span class="mut">Λήξη ασφάλειας</span><span><input type="date" id="eo_i_'+esc(p.p)+'" value="'+(ins.exp||"")+'" onchange="ecoSetIns(\''+esc(p.p)+'\')" style="font-size:14px"></span></div></div>';
