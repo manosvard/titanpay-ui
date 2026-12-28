@@ -351,7 +351,22 @@ async function ecoVeh(p){
     save();if(tab==="O")renderO();
   }catch(x){}
 }
-async function ecoRefresh(){for(const p of S.eco.pl){if(p.on===false)continue;await ecoVeh(p.p);await new Promise(r=>setTimeout(r,1200))}}
+// Υπενθυμίσεις (iPhone): 7 μέρες και 1 μέρα πριν από κάθε ημερομηνία
+function ecoRem(){
+  try{
+    const mh=window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.eco;if(!mh)return;
+    const e=S.eco,it=[],t0=today();
+    for(const x of e.debts)if(x.d&&x.d>=t0)it.push({k:"d"+x.d+x.l.slice(0,3),t:x.l+" · δόση "+ecoEur(x.a),d:x.d});
+    for(const x of e.fees)if(x.d&&x.d>=t0&&x.a>0)it.push({k:"f"+x.p+x.y,t:"Τέλη κυκλοφορίας "+x.p+" "+ecoEur(x.a),d:x.d});
+    for(const p of e.pl){if(p.on===false)continue;const v=e.vi[p.p]||{},i=e.ins[p.p]||{};
+      if(v.kteo&&v.kteo>=t0)it.push({k:"k"+p.p,t:"ΚΤΕΟ "+p.p,d:v.kteo});
+      if(i.exp&&i.exp>=t0)it.push({k:"i"+p.p,t:"Ασφάλεια "+p.p,d:i.exp}) }
+    it.sort((a,b)=>a.d<b.d?-1:1);
+    mh.postMessage({a:"rem",items:it});
+  }catch(x){}
+}
+function ecoRun(){try{const mh=window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.eco;if(mh)mh.postMessage({a:"run"})}catch(x){}}
+async function ecoRefresh(){for(const p of S.eco.pl){if(p.on===false)continue;await ecoVeh(p.p);await new Promise(r=>setTimeout(r,1200))}ecoRem()}
 // Η εφαρμογή iPhone δίνει τα δεδομένα που διάβασε από την ΑΑΔΕ. Μορφή: {debts:[{l,a,d,r}],fees:[{p,y,a,d}],plates:["ΙΑΒ2469",...],t:"2026-12-28T08:00"}
 window.ecoIn=function(j){
   try{
@@ -375,7 +390,9 @@ function ecoAddPl(){
 function ecoSetIns(p){const v=$("eo_i_"+p).value;if(v){S.eco.ins[p]={exp:v}}else delete S.eco.ins[p];save();renderO()}
 function ecoDelMan(i){S.eco.man.splice(i,1);save();renderO()}
 function ecoTogPl(i){S.eco.pl[i].on=S.eco.pl[i].on===false;save();renderO()}
+let ecoRan=0;
 function renderO(){
+  if(Date.now()-ecoRan>600000){ecoRan=Date.now();ecoRun()}
   document.querySelector(".nav").style.display="none";
   const e=S.eco,m0=ecoYm(0),m1=ecoYm(1),i0=ecoItems(m0),i1=ecoItems(m1),s0=ecoSum(i0),s1=ecoSum(i1);
   const mn=ym=>ECO_MN[+ym.slice(5,7)-1];
