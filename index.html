@@ -374,7 +374,7 @@ window.ecoIn=function(j){
     const e=S.eco;
     if(Array.isArray(j.debts))e.debts=j.debts;
     if(Array.isArray(j.fees))e.fees=j.fees;
-    if(Array.isArray(j.plates))for(const p of j.plates)if(!e.pl.some(x=>x.p===p))e.pl.push({p,on:true});
+    e.pl=e.pl.filter(x=>/^[A-Za-zΑ-Ωα-ω]{1,3}-?[0-9]{3,5}$/.test(x.p));if(Array.isArray(j.plates))for(const p of j.plates.filter(q=>/^[A-Za-zΑ-Ωα-ω]{1,3}-?[0-9]{3,5}$/.test(q)))if(!e.pl.some(x=>x.p===p))e.pl.push({p,on:true});
     if(j.diag!==undefined)e.diag=j.diag;e.upd=j.t||new Date().toISOString();save();if(tab==="O")renderO();ecoRefresh();
   }catch(x){}
 };
