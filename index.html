@@ -362,7 +362,7 @@ function ecoRem(){
     for(const x of e.debts)if(x.d&&x.d>=t0)it.push({k:"d"+x.d+x.l.slice(0,3),t:x.l+" · δόση "+ecoEur(x.a),d:x.d});
     for(const x of e.fees)if(x.d&&x.d>=t0&&x.a>0)it.push({k:"f"+x.p+x.y,t:"Τέλη κυκλοφορίας "+x.p+" "+ecoEur(x.a),d:x.d});
     for(const p of e.pl){if(p.on===false)continue;const v=e.vi[p.p]||{},i=e.ins[p.p]||{};
-      if(v.kteo&&v.kteo>=t0)it.push({k:"k"+p.p,t:"ΚΤΕΟ "+p.p,d:v.kteo});
+      const kt=i.k||v.kteo;if(kt&&kt>=t0)it.push({k:"k"+p.p,t:"ΚΤΕΟ "+p.p,d:kt});
       if(i.exp&&i.exp>=t0)it.push({k:"i"+p.p,t:"Ασφάλεια "+p.p,d:i.exp}) }
     it.sort((a,b)=>a.d<b.d?-1:1);
     mh.postMessage({a:"rem",items:it});
@@ -390,7 +390,7 @@ window.ecoIn=function(j){
     if(Array.isArray(j.fees))e.fees=j.fees;
     e.pl=e.pl.filter(x=>/^[A-Za-zΑ-Ωα-ω]{1,3}-?[0-9]{3,5}$/.test(x.p));ecoFixPl();if(Array.isArray(j.plates))j.plates=j.plates.map(ecoLat);if(Array.isArray(j.plates))for(const p of j.plates.filter(q=>/^[A-Za-zΑ-Ωα-ω]{1,3}-?[0-9]{3,5}$/.test(q)))if(!e.pl.some(x=>x.p===p))e.pl.push({p,on:true});
     if(Array.isArray(j.caps))e.caps=j.caps;
-    if(j.ins&&typeof j.ins==="object")for(const p in j.ins){const x=j.ins[p];if(x&&x.e)e.ins[p]={exp:x.e,st:x.s||"",co:x.c||"",api:1}}
+    if(j.ins&&typeof j.ins==="object")for(const p in j.ins){const x=j.ins[p];if(x&&(x.e||x.k))e.ins[p]={exp:x.e||"",st:x.s||"",co:x.c||"",k:x.k||"",api:1}}
     if(j.insT!==undefined)e.insT=j.insT;if(j.insDiag!==undefined)e.insDiag=j.insDiag;
     if(!Array.isArray(j.debts)&&!Array.isArray(j.fees)&&!j.t){save();if(tab==="O")renderO();ecoRem();return}
     if(j.diag!==undefined)e.diag=j.diag;e.upd=j.t||new Date().toISOString();save();if(tab==="O")renderO();ecoRefresh();
@@ -427,10 +427,10 @@ function renderO(){
   e.pl.forEach((p,i)=>{
     const v=e.vi[p.p]||{},ins=e.ins[p.p]||{};
     h+='<div style="border-top:1px solid var(--bd);padding:8px 0;margin-top:8px"><div class="ln"><b>'+esc(p.p)+'</b>'+'<span class="mut" style="font-size:12px;flex:1;margin:0 8px">'+esc((v.mk||"")+(v.ty?" · "+v.ty.toLowerCase():"")||(/^Ρ-/.test(p.p)?"Ρυμουλκούμενο":""))+'</span><span class="mut" onclick="ecoTogPl('+i+')" style="cursor:pointer">'+(p.on===false?'☐ δεν μετρά':'☑ μετρά')+'</span></div>'
-     +'<div class="ln"><span class="mut">Επόμενο ΚΤΕΟ</span><span>'+(v.kteo?ecoDmy(v.kteo):"—")+'</span></div>'
+     +'<div class="ln"><span class="mut">Επόμενο ΚΤΕΟ</span><span>'+((ins.k||v.kteo)?ecoDmy(ins.k||v.kteo):"—")+'</span></div>'
      +'<div class="ln"><span class="mut">Ασφαλισμένο (gov.gr)</span><span>'+(v.ins||"—")+'</span></div>'
      +(ins.co||ins.st?'<div class="ln"><span class="mut">Ασφαλιστική</span><span style="text-align:right;font-size:13px">'+esc(ins.co||"")+(ins.st?' · από '+ecoDmy(ins.st):'')+'</span></div>':'')
-     +'<div class="ln"><span class="mut">Λήξη ασφάλειας</span><span><input type="date" id="eo_i_'+esc(p.p)+'" value="'+(ins.exp||"")+'" onchange="ecoSetIns(\''+esc(p.p)+'\')" style="font-size:14px;-webkit-appearance:auto;appearance:auto;display:inline-block;width:150px;height:38px;margin:0;min-width:150px;color:inherit"></span></div></div>';
+     +'<div class="ln"><span class="mut">Λήξη ασφάλειας</span>'+((e.caps||[]).includes("ins")?'<span>'+(ins.exp?ecoDmy(ins.exp):"—")+'</span>':'<span><input type="date" id="eo_i_'+esc(p.p)+'" value="'+(ins.exp||"")+'" onchange="ecoSetIns(\''+esc(p.p)+'\')" style="font-size:14px;-webkit-appearance:auto;appearance:auto;display:inline-block;width:150px;height:38px;margin:0;min-width:150px;color:inherit"></span>')+'</div></div>';
   });
   if((e.caps||[]).includes("ins"))h+='<button onclick="ecoInsRun()" style="margin-top:10px">Ανανέωση ασφαλειών (Taxisnet + SMS)</button><div class="mut" style="font-size:12px;margin-top:4px">'+(e.insT?'Τελευταία φορά: '+new Date(e.insT).toLocaleString("el-GR")+'. ':'')+esc(e.insDiag||"")+'</div>';
   h+='<div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px"><input id="eo_p" placeholder="Πινακίδα π.χ. ΙΑΒ2469" style="font-size:15px;padding:6px;min-width:0"><button onclick="ecoAddPl()" style="width:auto;padding:6px 16px">＋</button></div></div>';
