@@ -5,7 +5,7 @@
     "notes": "Πιο γρήγορη ανανέωση: οι πηγές (myDATA, ΕΚΟ, Tacho, Gmail) τρέχουν παράλληλα."
   },
   "ios": {
-    "build": 64,
-    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-64.ipa"
+    "build": 65,
+    "url": "https://manosvard.github.io/titanpay-ui/downloads/TITAN-65.ipa"
   }
 }
