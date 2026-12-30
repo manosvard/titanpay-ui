@@ -342,7 +342,7 @@ function ecoItems(ym){
 }
 function ecoRow(x){
   const tg=x.t==="r"?'<span style="font-size:10px;background:#dcfce7;color:#166534;border-radius:6px;padding:2px 6px;margin-left:6px;white-space:nowrap">✓ ΑΑΔΕ</span>':x.t==="e"?'<span style="font-size:10px;background:#fef3c7;color:#92400e;border-radius:6px;padding:2px 6px;margin-left:6px;white-space:nowrap">εκτίμηση</span>':'<span style="font-size:10px;background:#e5e7eb;color:#374151;border-radius:6px;padding:2px 6px;margin-left:6px;white-space:nowrap">χειροκίνητο</span>';
-  return '<div class="ln"><span>'+esc(x.l)+' · '+ecoDm(x.d)+tg+'</span><b>'+ecoEur(x.a)+'</b></div>';
+  return '<div class="ln"><span>'+esc(x.l)+' · '+ecoDm(x.d)+tg+'</span><b class="amt">'+ecoEur(x.a)+'</b></div>';
 }
 function ecoSum(it){let r=0,e=0;for(const x of it){if(x.t==="r")r+=x.a;else e+=x.a}return{r,e,all:r+e}}
 async function ecoVeh(p){
@@ -399,10 +399,10 @@ function renderO(){
   document.querySelector(".nav").style.display="none";
   const e=S.eco,m0=ecoYm(0),m1=ecoYm(1),i0=ecoItems(m0),i1=ecoItems(m1),s0=ecoSum(i0),s1=ecoSum(i1);
   const mn=ym=>ECO_MN[+ym.slice(5,7)-1];
-  let h='<div class="card"><div class="mut">'+mn(m0)+' · ως το τέλος του μήνα</div><div style="font-size:36px;font-weight:800;margin:4px 0">'+(s0.e?'≈ ':'')+ecoEur(s0.all)+'</div>'
-   +'<div class="mut">'+ecoEur(s0.r)+' από την ΑΑΔΕ'+(s0.e?' + '+ecoEur(s0.e)+' εκτίμηση/χειροκίνητα':'')+'</div></div>';
+  let h='<div class="card"><div class="mut">'+mn(m0)+' · ως το τέλος του μήνα</div><div class="bigrow"><div style="font-size:36px;font-weight:800;margin:4px 0"><span class="amt">'+(s0.e?'≈ ':'')+ecoEur(s0.all)+'</span></div>'+EYE+'</div>'
+   +'<div class="mut"><span class="amt">'+ecoEur(s0.r)+'</span> από την ΑΑΔΕ'+(s0.e?' + '+ecoEur(s0.e)+' εκτίμηση/χειροκίνητα':'')+'</div></div>';
   h+='<div class="card">'+(i0.length?i0.map(ecoRow).join(""):'<div class="mut">Τίποτα καταχωρημένο για αυτόν τον μήνα.</div>')+'</div>';
-  h+='<div class="card"><div class="mut" style="margin-bottom:4px">'+mn(m1)+' · '+(s1.e?'≈ ':'')+ecoEur(s1.all)+'</div>'+(i1.length?i1.map(ecoRow).join(""):'<div class="mut">Τίποτα καταχωρημένο.</div>')+'</div>';
+  h+='<div class="card"><div class="mut" style="margin-bottom:4px">'+mn(m1)+' · <span class="amt">'+(s1.e?'≈ ':'')+ecoEur(s1.all)+'</span></div>'+(i1.length?i1.map(ecoRow).join(""):'<div class="mut">Τίποτα καταχωρημένο.</div>')+'</div>';
   if(!e.debts.length&&!e.fees.length)h+='<div class="card mut">Οι οφειλές και τα τέλη από την ΑΑΔΕ δεν έχουν διαβαστεί ακόμα σε αυτό το κινητό. Εδώ φαίνονται μόνο όσα έχεις γράψει εσύ.</div>';
   // Οχήματα: ΚΤΕΟ, ασφάλιση, υπενθυμίσεις
   h+='<div class="card"><b>Οχήματα</b>';
