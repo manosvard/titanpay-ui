@@ -1243,6 +1243,9 @@ function alerts(){
       const rec=d=>{const n=dDays(d,td);return n>=0&&n<=3};
       for(const [no,p] of Object.entries(S.pay)){if(p.afm!==CO[t].afm)continue;
         const b=bankSt(no,p,BK);if(!(rec(p.d)||(b&&b.c&&rec(b.c.d))))continue;
+        const PO=payOther([[no,p]],M).filter(l=>!(/^Λογιστική Εγγραφή/i.test(l.r)&&l.a===-500));
+        if(PO.length&&rec(p.d)){const sm=Math.round(PO.reduce((s,l)=>s+l.a,0)*100)/100;
+          add("px|"+no,"Το σημείωμα έχει γραμμές που δεν αναγνωρίστηκαν · "+nm,PO.length+(PO.length>1?" γραμμές":" γραμμή")+" ("+eur(sm)+"): «"+PO.map(l=>l.r).filter((r,i,a)=>a.indexOf(r)===i).join("», «")+"» · σημείωμα "+fd(p.d),p.d)}
         if(b&&b.k==="ok")add("bk|"+no,"Μπήκαν στην τράπεζα · "+nm,eur(b.c.a)+" ("+bTm(b.c)+") · σημείωμα "+fd(p.d),p.d);
         else add("pn|"+no,"Νέο σημείωμα πληρωμής · "+nm,eur(p.tot)+" · "+fd(p.d),p.d)}
     }
