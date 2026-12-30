@@ -70,7 +70,7 @@ body.ptra>*:not(h1):not(#ptr):not(script),body.ptra #ptr{transition:transform .2
 // Μία εφαρμογή για όλους (11/12/2026): PROFILE = ό,τι διάλεξε ο χρήστης στην πρώτη ρύθμιση (το δίνει η εφαρμογή, NATIVE_V>=2).
 // Χωρίς PROFILE (παλιά builds, ή πριν τελειώσει η πρώτη ρύθμιση) όλα δουλεύουν όπως πριν, από το APP_MODE.
 let PROF=window.PROFILE||null;const NV=+(window.NATIVE_V||0);
-const MODE=window.APP_MODE||"full",KEY=MODE==="inter"?"interpay_v1":"titan_v2",CO={T:{afm:"094014004",name:"TITAN",ic:"🚛",fuel:true},I:{afm:"094057796",name:"InterPay",ic:"🏗️",fuel:false},E:{afm:"",name:"ΕΚΟ",ic:"⛽",fuel:false},W:{afm:"",name:"Tacho",ic:"🕒",fuel:false},O:{afm:"",name:"Οικονομία",ic:"💶",fuel:false}};let tab=PROF?(PROF.co==="I"?"I":"T"):MODE==="inter"?"I":"T";
+const MODE=window.APP_MODE||"full",KEY=MODE==="inter"?"interpay_v1":"titan_v2",CO={T:{afm:"094014004",name:"TITAN",ic:"🚛",fuel:true},I:{afm:"094057796",name:"InterPay",ic:"🏗️",fuel:false,extra:["081246510"]},E:{afm:"",name:"ΕΚΟ",ic:"⛽",fuel:false},W:{afm:"",name:"Tacho",ic:"🕒",fuel:false},O:{afm:"",name:"Οικονομία",ic:"💶",fuel:false}};let tab=PROF?(PROF.co==="I"?"I":"T"):MODE==="inter"?"I":"T";
 const coTabs=()=>PROF?(PROF.co==="B"?["T","I"]:[PROF.co==="I"?"I":"T"]):MODE==="inter"?["I"]:["T","I"];
 const curMap={T:null,I:null,E:null,W:null,O:null};
 let S={inv:{},manual:{},excl:{},upd:""},cur=null;
@@ -115,15 +115,18 @@ function kind(x){
 }
 const PD={"2026-05":"2026-05-29","2026-06":"2026-06-30","2026-07":"2026-07-30","2026-08":"2026-08-31","2026-09":"2026-09-29","2026-10":"2026-10-30","2026-11":"2026-11-30"};
 function pay(y,m,add){const q=new Date(Date.UTC(y,m-1+add,1)),key=q.getUTCFullYear()+"-"+String(q.getUTCMonth()+1).padStart(2,"0");if(PD[key])return PD[key];const last=new Date(Date.UTC(y,m+add,0)).getUTCDate();const t=new Date(Date.UTC(y,m+add-1,Math.min(30,last)));while(t.getUTCDay()===0||t.getUTCDay()===6)t.setUTCDate(t.getUTCDate()-1);return t.toISOString().slice(0,10)}
-function isOwn(x){const c=CO[tab];return !c.fuel&&x.cp===c.afm&&x.iss!==c.afm}
+// δικά σου τιμολόγια προς πελάτη που πληρώνει η ΙΝΤΕΡ (STANDARD ΥΠΟΔΟΜΩΝ, ΑΦΜ 081246510): μετριούνται μόνο όταν βρεθούν σε σημείωμα («Μεταφορά Δεδομένων»)
+function isXtra(x){const c=CO[tab];return !c.fuel&&!!c.extra&&c.extra.includes(x.cp)&&x.iss!==c.afm}
+function isOwn(x){const c=CO[tab];return !c.fuel&&(x.cp===c.afm||isXtra(x))&&x.iss!==c.afm}
 function shiftOf(id,dd){return dd>=CUT?"p":0}
 function build(){
-  const G={};
+  const G={},XR=CO[tab].extra?payMatch().R:{};
   for(const [id,x] of Object.entries(S.inv)){
-    const k=kind(x);if(!k)continue;
+    const xt=isXtra(x);if(xt&&!XR[id])continue;
+    const k=xt?"inc":kind(x);if(!k)continue;
     const [y,m,dd]=x.d.split("-").map(Number);
-    const own=isOwn(x),st=k==="fuel"?0:(own?1:shiftOf(id,dd)),sh=st==="p"?0:st;
-    const p=pay(y,m,(k==="fuel"?3:2)+sh),pm=p.slice(0,7);
+    const own=isOwn(x),st=k==="fuel"?0:(xt?0:own?1:shiftOf(id,dd)),sh=st==="p"?0:st;
+    const p=xt?pay(+XR[id].d.slice(0,4),+XR[id].d.slice(5,7),0):pay(y,m,(k==="fuel"?3:2)+sh),pm=p.slice(0,7);
     const g=G[pm]=G[pm]||{p,inc:0,tpy:0,fuel:0,items:[]};
     if(k!=="fuel")g.items.push({id,k,x,st});
     if(st!=="p")g[k]+=x.g;
@@ -951,7 +954,7 @@ function ivLine(t){
 }
 function ivKind(it){
   const x=it.x;
-  if(isOwn(x))return{k:"own",l:"Δικό σου τιμολόγιο"};
+  if(isOwn(x))return{k:"own",l:"Δικό σου τιμολόγιο",s:isXtra(x)?"STANDARD ΥΠΟΔΟΜΩΝ":""};
   if(it.k==="tpy"){const s=x.series||"";
     if(/04Ε$/.test(s))return{k:"chg",l:"Ασφάλιστρα βυτίου"};
     if(/(01Τ|0[689]Π)$/.test(s))return{k:"chg",l:"Ενοίκιο εξοπλισμού"};
@@ -1106,6 +1109,10 @@ function payMatch(){
   // ΤΠΥ με τον κωδικό τους («ΤΠΥ Θ04Ε0007263» = σειρά Θ04Ε, αα 7263· «ΤΠΥΜ-5» = δικό σου τιμολόγιο ΤΠΥΜ 5), ακόμα κι αν το ποσό διαφέρει
   for(const [no,p] of P)p.ln.forEach((l,i)=>{if(U[no+"#"+i])return;const r=payR(l.r),m=r.match(/^ΤΠΥ (\S+?)(\d{7})\b/)||r.match(/^(ΤΠΥΜ)-(\d+)\b/);if(!m)return;
     const e=I.find(([id,x])=>!R[id]&&(x.iss===p.afm||x.cp===p.afm)&&x.series===m[1]&&+x.aa===+m[2]&&dd(x.d,l.d)<=10);if(e){R[e[0]]={no,d:p.d,a:l.a};U[no+"#"+i]=1}});
+  // «Μεταφορά Δεδομένων»: δικά σου τιμολόγια προς πελάτη που πληρώνει η ΙΝΤΕΡ (π.χ. STANDARD ΥΠΟΔΟΜΩΝ). Η γραμμή έχει μόνο ημερομηνία πληρωμής και ποσό, άρα ταιριάζει με το ακριβές ποσό (±0,02) τιμολογίου που εκδόθηκε πριν.
+  const XC=CO.I.extra||[];
+  for(const [no,p] of P)if(p.afm===CO.I.afm)p.ln.forEach((l,i)=>{if(U[no+"#"+i]||!/^Μεταφορά Δεδομένων/.test(l.r)||l.a<=0)return;
+    const e=I.find(([id,x])=>!R[id]&&XC.includes(x.cp)&&x.iss!==p.afm&&x.d<=l.d&&dd(l.d,x.d)<=150&&Math.abs(l.a-x.g)<0.02);if(e){R[e[0]]={no,d:p.d,a:l.a};U[no+"#"+i]=1}});
   // τα υπόλοιπα με ποσό, πρόσημο και ημερομηνία (όχι ΕΚΟ, όχι ΤΠΥ)
   for(const [no,p] of P)p.ln.forEach((l,i)=>{if(U[no+"#"+i]||/^(EKO|ΤΠΥ)/i.test(l.r))return; // κωδικός με λατινικά που δεν βρέθηκε πιο πάνω: ψάχνεται και με το ποσό, όπως πριν
     const e=I.find(([id,x])=>!R[id]&&(x.iss===p.afm||x.cp===p.afm)&&dd(x.d,l.d)<=3&&(l.a<0)===neg(x,p.afm)&&Math.abs(Math.abs(l.a)-x.g)<0.02);
