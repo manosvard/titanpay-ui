@@ -1237,6 +1237,14 @@ function alerts(){
           if(b.k==="amt")add("ba|"+no,"Άλλο ποσό στην τράπεζα",nm+": μπήκαν "+eur(b.c.a)+" αντί "+eur(p.tot)+" ("+bTm(b.c)+")",p.d);
           if(b.k==="miss")add("bm|"+no,"Δεν μπήκαν στην τράπεζα",nm+": "+eur(p.tot)+" από το σημείωμα της "+fd(p.d)+" ("+b.n+" μέρες)",p.d)}
       }
+      // 30/12/2026 (Manos «ναι»): ΘΕΤΙΚΕΣ ειδοποιήσεις. «Μπήκαν στην τράπεζα» όταν η πίστωση ταιριάζει με το σημείωμα, αλλιώς «Νέο σημείωμα πληρωμής».
+      // Μόνο για σημείωμα/πίστωση των τελευταίων 3 ημερών (να μην ειδοποιεί για παλιά). Ένα από τα δύο ανά σημείωμα:
+      // αν η πίστωση φάνηκε ήδη μαζί με το σημείωμα, μόνο το «Μπήκαν στην τράπεζα», ώστε να μη έρθει ύστερα και το «Νέο σημείωμα».
+      const rec=d=>{const n=dDays(d,td);return n>=0&&n<=3};
+      for(const [no,p] of Object.entries(S.pay)){if(p.afm!==CO[t].afm)continue;
+        const b=bankSt(no,p,BK);if(!(rec(p.d)||(b&&b.c&&rec(b.c.d))))continue;
+        if(b&&b.k==="ok")add("bk|"+no,"Μπήκαν στην τράπεζα · "+nm,eur(b.c.a)+" ("+bTm(b.c)+") · σημείωμα "+fd(p.d),p.d);
+        else add("pn|"+no,"Νέο σημείωμα πληρωμής · "+nm,eur(p.tot)+" · "+fd(p.d),p.d)}
     }
     for(const [k,u] of unkList())add("uk|"+k,"PDF της ΤΙΤΑΝ που δεν διαβάστηκε",(u.sj||u.fn||"PDF")+": "+u.why,new Date(u.d).toISOString().slice(0,10));
   }catch(e){}finally{tab=keep}
