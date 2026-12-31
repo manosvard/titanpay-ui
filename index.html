@@ -1607,6 +1607,14 @@ html:has(#ob.show),html:has(#ob.show) body{overflow:hidden}
 </div></section>
 
 <section class="step">
+<div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg></div>
+<h2>Σύνδεση με Taxisnet</h2>
+<p class="lead">Για την καρτέλα Οικονομία: οφειλές, τέλη κυκλοφορίας, ΕΦΚΑ, ασφάλειες και ΚΤΕΟ. Τα στοιχεία μένουν μόνο στο κινητό σου.</p>
+<button class="opt" id="obTx"><span style="flex:1"><b id="obTxT">Σύνδεση</b><small id="obTxS">Ανοίγει η σελίδα του Taxisnet. Γράφεις εκεί τα στοιχεία σου.</small></span><span class="rd"></span></button>
+<p class="hint" style="font-size:13px;margin-top:6px">Η εφαρμογή θα ζητήσει κωδικό SMS και ΑΜΚΑ μία φορά. Μετά ανανεώνεται μόνη της. Μπορείς να το κάνεις και αργότερα από τις Ρυθμίσεις.</p>
+</section>
+
+<section class="step">
 <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
 <h2>Τελευταίες πινελιές</h2>
 <p class="lead">Τα αλλάζεις όποτε θες από τις Ρυθμίσεις.</p>
@@ -1644,7 +1652,8 @@ function ok(){switch(cur){
   case 4:return !!st.bank[coList()[bi]];
   case 5:return st.fuel==="cash"||(st.fuel==="eko"&&(st.eko?(!st.cards.length||st.cards.some(c=>c.on)):(!!$o("obEu").value.trim()&&(!ecField()||!!$o("obEc").value.trim())&&(!!$o("obEp").value||nat0.hasEp))));
   default:return true}}
-function label(){if(cur===0)return"Ξεκίνα";if(cur===2&&!st.my)return st.myErr?"Συνέχεια χωρίς έλεγχο":"Έλεγχος";if(cur===5&&st.fuel==="eko"&&!st.eko)return st.ekoErr?"Συνέχεια χωρίς έλεγχο":"Έλεγχος";if(cur===4&&accWarn())return"Συνέχεια χωρίς έλεγχο";return cur===N-1?"Άνοιγμα εφαρμογής":"Συνέχεια"}
+const taxOn=()=>NV>=6&&/iPhone|iPad/.test(navigator.userAgent)&&coList().includes("T");
+function label(){if(cur===0)return"Ξεκίνα";if(cur===6)return st.tx?"Συνέχεια":"Συνέχεια χωρίς σύνδεση";if(cur===2&&!st.my)return st.myErr?"Συνέχεια χωρίς έλεγχο":"Έλεγχος";if(cur===5&&st.fuel==="eko"&&!st.eko)return st.ekoErr?"Συνέχεια χωρίς έλεγχο":"Έλεγχος";if(cur===4&&accWarn())return"Συνέχεια χωρίς έλεγχο";return cur===N-1?"Άνοιγμα εφαρμογής":"Συνέχεια"}
 function upd(){$o("obCta").disabled=!ok()||st.busy;$o("obCta").textContent=label()}
 function show(n,anim){steps.forEach((s,i)=>{s.classList.toggle("on",i===n);s.classList.toggle("left",i<n)});
   if(anim){const s=steps[n];s.classList.remove("on");void s.offsetWidth;s.classList.add("on")}
@@ -1766,8 +1775,13 @@ async function next(){if(st.busy)return;
   if(cur===5&&st.fuel==="eko"&&!st.eko){if(st.ekoErr){st.eko=true}else return testEko()}
   if(cur===4&&bi<coList().length-1){bi++;const s=steps[4];s.classList.remove("on");void s.offsetWidth;bankStep();s.classList.add("on");upd();return}
   if(cur===N-1)return finish();
-  show(cur+1,1)}
-function prev(){if(st.busy)return;if(cur===4&&bi>0){bi--;bankStep();upd();return}show(cur-1,1)}
+  show(cur+1===6&&!taxOn()?7:cur+1,1)}
+function prev(){if(st.busy)return;if(cur===4&&bi>0){bi--;bankStep();upd();return}show(cur-1===6&&!taxOn()?5:cur-1,1)}
+$o("obTx").onclick=async()=>{if(st.tx||st.busy)return;st.busy=true;upd();$o("obTxS").textContent="Σύνδεση…";
+  const r=await nat("txlogin",{},600000);st.busy=false;
+  if(r&&r.ok){st.tx=true;$o("obTxT").textContent="✓ Συνδεδεμένο";$o("obTxS").textContent="Τα στοιχεία έμειναν μόνο στο κινητό σου."}
+  else $o("obTxS").textContent="Δεν ολοκληρώθηκε. Δοκίμασε ξανά ή συνέχισε και κάν' το αργότερα από τις Ρυθμίσεις.";
+  upd()};
 $o("obCta").onclick=next;$o("obBack").onclick=prev;$o("obSkip").onclick=()=>show(4,1);
 $o("obG").onclick=async()=>{if(st.g||st.busy)return;st.busy=true;upd();$o("obGt").textContent="Σύνδεση…";
   const r=await nat("google",{},300000);st.busy=false;
