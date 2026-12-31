@@ -1567,10 +1567,8 @@ html:has(#ob.show),html:has(#ob.show) body{overflow:hidden}
 <div class="ico"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div>
 <h2>Τιμολόγια από το myDATA</h2>
 <p class="lead">Τα στοιχεία τα βρίσκεις στο myAADE → myDATA → «Εγγραφή στο myDATA REST API».</p>
-<label class="fld"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><input id="obMu" placeholder="Όνομα χρήστη" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-<label class="fld"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></svg><input id="obMk" placeholder="Subscription key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-<p class="hint" id="obMh">Μένουν μόνο σε αυτό το κινητό, κλειδωμένα.</p>
-<div class="chk" id="obMc"></div>
+<button class="opt" id="obTx"><span style="flex:1"><b id="obTxT">Σύνδεση</b><small id="obTxS">Ανοίγει η σελίδα του Taxisnet. Γράφεις εκεί τα στοιχεία σου.</small></span><span class="rd"></span></button>
+<p class="hint" style="font-size:13px;margin-top:6px">Η εφαρμογή θα ζητήσει κωδικό SMS και ΑΜΚΑ μία φορά. Μετά ανανεώνεται μόνη της. Μπορείς να το κάνεις και αργότερα από τις Ρυθμίσεις.</p>
 </section>
 
 <section class="step">
@@ -1658,7 +1656,7 @@ function ok(){switch(cur){
   case 5:return st.fuel==="cash"||(st.fuel==="eko"&&(st.eko?(!st.cards.length||st.cards.some(c=>c.on)):(!!$o("obEu").value.trim()&&(!ecField()||!!$o("obEc").value.trim())&&(!!$o("obEp").value||nat0.hasEp))));
   default:return true}}
 const taxOn=()=>NV>=6&&/iPhone|iPad/.test(navigator.userAgent)&&coList().includes("T");
-function label(){if(cur===0)return"Ξεκίνα";if(cur===6)return($o("obTu").value.trim()&&$o("obTp").value)?"Συνέχεια":"Συνέχεια χωρίς σύνδεση";if(cur===2&&!st.my)return st.myErr?"Συνέχεια χωρίς έλεγχο":"Έλεγχος";if(cur===5&&st.fuel==="eko"&&!st.eko)return st.ekoErr?"Συνέχεια χωρίς έλεγχο":"Έλεγχος";if(cur===4&&accWarn())return"Συνέχεια χωρίς έλεγχο";return cur===N-1?"Άνοιγμα εφαρμογής":"Συνέχεια"}
+function label(){if(cur===0)return"Ξεκίνα";if(cur===6)return st.tx?"Συνέχεια":"Συνέχεια χωρίς σύνδεση";if(cur===2&&!st.my)return st.myErr?"Συνέχεια χωρίς έλεγχο":"Έλεγχος";if(cur===5&&st.fuel==="eko"&&!st.eko)return st.ekoErr?"Συνέχεια χωρίς έλεγχο":"Έλεγχος";if(cur===4&&accWarn())return"Συνέχεια χωρίς έλεγχο";return cur===N-1?"Άνοιγμα εφαρμογής":"Συνέχεια"}
 function upd(){$o("obCta").disabled=!ok()||st.busy;$o("obCta").textContent=label()}
 function show(n,anim){steps.forEach((s,i)=>{s.classList.toggle("on",i===n);s.classList.toggle("left",i<n)});
   if(anim){const s=steps[n];s.classList.remove("on");void s.offsetWidth;s.classList.add("on")}
@@ -1779,11 +1777,14 @@ async function next(){if(st.busy)return;
   if(cur===2&&!st.my){if(st.myErr){st.my=true}else return testMy()}
   if(cur===5&&st.fuel==="eko"&&!st.eko){if(st.ekoErr){st.eko=true}else return testEko()}
   if(cur===4&&bi<coList().length-1){bi++;const s=steps[4];s.classList.remove("on");void s.offsetWidth;bankStep();s.classList.add("on");upd();return}
-  if(cur===6&&taxOn()){const u=$o("obTu").value.trim(),pw=$o("obTp").value;if(u&&pw){st.busy=true;upd();await nat("tx",{u,p:pw},15000);st.busy=false;$o("obTp").value=""}}
   if(cur===N-1)return finish();
   show(cur+1===6&&!taxOn()?7:cur+1,1)}
 function prev(){if(st.busy)return;if(cur===4&&bi>0){bi--;bankStep();upd();return}show(cur-1===6&&!taxOn()?5:cur-1,1)}
-$o("obTu").addEventListener("input",upd);$o("obTp").addEventListener("input",upd);
+$o("obTx").onclick=async()=>{if(st.tx||st.busy)return;st.busy=true;upd();$o("obTxS").textContent="Σύνδεση…";
+  const r=await nat("txlogin",{},600000);st.busy=false;
+  if(r&&r.ok){st.tx=true;$o("obTxT").textContent="✓ Συνδεδεμένο";$o("obTxS").textContent="Τα στοιχεία έμειναν μόνο στο κινητό σου."}
+  else $o("obTxS").textContent="Δεν ολοκληρώθηκε. Δοκίμασε ξανά ή συνέχισε και κάν' το αργότερα από τις Ρυθμίσεις.";
+  upd()};
 $o("obCta").onclick=next;$o("obBack").onclick=prev;$o("obSkip").onclick=()=>show(4,1);
 $o("obG").onclick=async()=>{if(st.g||st.busy)return;st.busy=true;upd();$o("obGt").textContent="Σύνδεση…";
   const r=await nat("google",{},300000);st.busy=false;
