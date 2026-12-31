@@ -433,27 +433,29 @@ function renderO(){
   h+='<div class="card"><b>Οχήματα</b>';
   if(!e.pl.length)h+='<div class="mut" style="margin:6px 0">Πρόσθεσε πινακίδα για να δεις ΚΤΕΟ και ασφάλιση.</div>';
   e.pl.forEach((p,i)=>{
+    if((e.caps||[]).includes("ins2"))p.on=true;
     const v=e.vi[p.p]||{},ins=e.ins[p.p]||{};
-    h+='<div style="border-top:1px solid var(--bd);padding:8px 0;margin-top:8px"><div class="ln"><b>'+esc(p.p)+'</b>'+'<span class="mut" style="font-size:12px;flex:1;margin:0 8px">'+esc((v.mk||"")+(v.ty?" · "+v.ty.toLowerCase():"")||(/^Ρ-/.test(p.p)?"Ρυμουλκούμενο":""))+'</span><span class="mut" onclick="ecoTogPl('+i+')" style="cursor:pointer">'+(p.on===false?'☐ δεν μετρά':'☑ μετρά')+'</span></div>'
+    h+='<div style="border-top:1px solid var(--bd);padding:8px 0;margin-top:8px"><div class="ln"><b>'+esc(p.p)+'</b>'+'<span class="mut" style="font-size:12px;flex:1;margin:0 8px">'+esc((v.mk||"")+(v.ty?" · "+v.ty.toLowerCase():"")||(/^Ρ-/.test(p.p)?"Ρυμουλκούμενο":""))+'</span>'+((e.caps||[]).includes("ins2")?'':'<span class="mut" onclick="ecoTogPl('+i+')" style="cursor:pointer">'+(p.on===false?'☐ δεν μετρά':'☑ μετρά')+'</span>')+'</div>'
      +'<div class="ln"><span class="mut">Επόμενο ΚΤΕΟ</span><span>'+((ins.k||v.kteo)?ecoDmy(ins.k||v.kteo):"—")+'</span></div>'
-     +'<div class="ln"><span class="mut">Ασφαλισμένο (gov.gr)</span><span>'+(v.ins||"—")+'</span></div>'
+     +((e.caps||[]).includes("ins2")?'':'<div class="ln"><span class="mut">Ασφαλισμένο (gov.gr)</span><span>'+(v.ins||"—")+'</span></div>')
      +(ins.co||ins.st?'<div class="ln"><span class="mut">Ασφαλιστική</span><span style="text-align:right;font-size:13px">'+esc(ins.co||"")+(ins.st?' · από '+ecoDmy(ins.st):'')+'</span></div>':'')
-     +'<div class="ln"><span class="mut">Λήξη ασφάλειας</span>'+((e.caps||[]).includes("ins2")?'<span>'+(ins.exp?ecoDmy(ins.exp):"—")+'</span>':'<span><input type="date" id="eo_i_'+esc(p.p)+'" value="'+(ins.exp||"")+'" onchange="ecoSetIns(\''+esc(p.p)+'\')" style="font-size:14px;-webkit-appearance:auto;appearance:auto;display:inline-block;width:150px;height:38px;margin:0;min-width:150px;color:inherit"></span>')+((e.caps||[]).includes("ins2")?'<div class="ln"><span class="mut">Στοιχεία MyAuto</span><button onclick="ecoInsRun(\''+esc(p.p)+'\')" style="width:auto;padding:4px 14px;font-size:13px">Ανανέωση (SMS)</button></div>':'')+'</div></div>';
+     +'<div class="ln"><span class="mut">Λήξη ασφάλειας</span>'+((e.caps||[]).includes("ins2")?'<span>'+(ins.exp?ecoDmy(ins.exp):"—")+'</span>':'<span><input type="date" id="eo_i_'+esc(p.p)+'" value="'+(ins.exp||"")+'" onchange="ecoSetIns(\''+esc(p.p)+'\')" style="font-size:14px;-webkit-appearance:auto;appearance:auto;display:inline-block;width:150px;height:38px;margin:0;min-width:150px;color:inherit"></span>')+'</div></div>';
   });
-  if((e.caps||[]).includes("ins2"))h+='<button onclick="ecoInsRun()" style="margin-top:10px">Ανανέωση όλων των οχημάτων (Taxisnet + SMS)</button><div class="mut" style="font-size:12px;margin-top:4px">Θα ζητήσει ένα SMS για κάθε όχημα. Μην πατάς τίποτα στη σελίδα σύνδεσης.</div><div class="mut" style="font-size:12px;margin-top:4px">'+(e.insT?'Τελευταία φορά: '+new Date(e.insT).toLocaleString("el-GR")+'. ':'')+esc(e.insDiag||"")+'</div>';
-  h+='<div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px"><input id="eo_p" placeholder="Πινακίδα π.χ. ΙΑΒ2469" style="font-size:15px;padding:6px;min-width:0"><button onclick="ecoAddPl()" style="width:auto;padding:6px 16px">＋</button></div></div>';
+  if((e.caps||[]).includes("ins2"))h+='<button onclick="ecoInsRun()" style="margin-top:10px">Ανανέωση όλων των οχημάτων (Taxisnet + SMS)</button><div class="mut" style="font-size:12px;margin-top:4px">Θα ζητήσει ένα SMS για κάθε όχημα. Μην πατάς τίποτα στη σελίδα σύνδεσης.</div><div class="mut" style="font-size:12px;margin-top:4px">'+(e.insT?'Τελευταία φορά: '+new Date(e.insT).toLocaleString("el-GR"):'')+'</div><details class="mut" style="font-size:11px;margin-top:4px"><summary>Τεχνικά</summary>'+esc(e.insDiag||"")+'</details>';
+  if(!(e.caps||[]).includes("ins2"))h+='<div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px"><input id="eo_p" placeholder="Πινακίδα π.χ. ΙΑΒ2469" style="font-size:15px;padding:6px;min-width:0"><button onclick="ecoAddPl()" style="width:auto;padding:6px 16px">＋</button></div>';
+  h+='</div>';
   // ΕΦΚΑ (αυτόματα, μόνο σε νέα έκδοση iPhone)
   if((e.caps||[]).includes("efka")){
     h+='<div class="card"><b>ΕΦΚΑ</b><div class="mut" style="margin:4px 0">'+(e.efka.length?e.efka.map(x=>'Εισφορά '+ecoEur(x.a)+' · λήξη '+ecoDmy(x.d)).join('<br>'):'Δεν υπάρχει εισφορά προς πληρωμή.')+'</div>'
      +'<button onclick="ecoEfkaRun()" style="margin-top:6px;width:100%">'+(e.efkaConn?'Ανανέωση ΕΦΚΑ':'Σύνδεση ΕΦΚΑ (Taxisnet + SMS)')+'</button>'
-     +'<div class="mut" style="font-size:12px;margin-top:4px">'+(e.efkaConn?'Συνδεδεμένο. Ανανεώνεται μόνο του για περίπου 2 μήνες χωρίς SMS. ':'Θα ζητήσει SMS και το ΑΜΚΑ σου, μία φορά. Μην πατάς τίποτα άλλο στη σελίδα σύνδεσης. ')+(e.efkaT?'Τελευταία φορά: '+new Date(e.efkaT).toLocaleString("el-GR")+'. ':'')+esc(e.efkaDiag||"")+'</div></div>';
+     +'<div class="mut" style="font-size:12px;margin-top:4px">'+(e.efkaConn?'Συνδεδεμένο. Ανανεώνεται μόνο του για περίπου 2 μήνες χωρίς SMS. ':'Θα ζητήσει SMS και το ΑΜΚΑ σου, μία φορά. Μην πατάς τίποτα άλλο στη σελίδα σύνδεσης. ')+(e.efkaT?'Τελευταία φορά: '+new Date(e.efkaT).toLocaleString("el-GR")+'.':'')+'</div><details class="mut" style="font-size:11px;margin-top:4px"><summary>Τεχνικά</summary>'+esc(e.efkaDiag||"")+'</details></div>';
   }
   // Χειροκίνητα
   h+='<div class="card"><b>Δικά σου έξοδα</b><div class="mut" style="margin:4px 0">ΕΦΚΑ, ασφάλειες, ΕΝΦΙΑ κλπ. Άφησε τον μήνα κενό αν είναι κάθε μήνα.</div>';
   e.man.forEach((x,i)=>{h+='<div class="ln"><span>'+esc(x.l)+' · '+(x.m?ECO_MN[x.m-1]+' ':'κάθε μήνα ')+'στις '+x.d+'</span><span><b>'+ecoEur(x.a)+'</b> <span onclick="ecoDelMan('+i+')" style="cursor:pointer;margin-left:6px">🗑</span></span></div>'});
   h+='<div style="display:grid;grid-template-columns:2fr 1fr;gap:6px;margin-top:8px"><input id="eo_l" placeholder="Τι (π.χ. ΕΦΚΑ)" style="font-size:15px;padding:6px"><input id="eo_a" inputmode="decimal" placeholder="Ποσό €" style="font-size:15px;padding:6px"><input id="eo_d" inputmode="numeric" placeholder="Μέρα (1-31)" style="font-size:15px;padding:6px"><input id="eo_m" inputmode="numeric" placeholder="Μήνας (1-12) ή κενό" style="font-size:15px;padding:6px"></div><button onclick="ecoAddMan()" style="margin-top:8px;width:100%">＋ Πρόσθεσε</button></div>';
   h+='<div class="mut" style="text-align:center;font-size:12px">'+(e.upd?'Οφειλές ΑΑΔΕ: ενημερώθηκε '+new Date(e.upd).toLocaleString("el-GR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):'Οφειλές ΑΑΔΕ: δεν έχουν διαβαστεί')+'</div>';
-  if(e.diag)h+='<div class="mut" style="text-align:center;font-size:11px;margin-top:6px">Διάγνωση: '+esc(e.diag)+'</div>';
+  if(e.diag)h+='<details class="mut" style="text-align:center;font-size:11px;margin-top:6px"><summary>Τεχνικά</summary>'+esc(e.diag)+'</details>';
   $("main").innerHTML=h;
 }
 function renderE(){
