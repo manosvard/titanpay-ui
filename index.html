@@ -322,7 +322,7 @@ function txBody(){
 // Πηγές: (1) οφειλές/δόσεις ΑΑΔΕ και τέλη κυκλοφορίας: τα δίνει η εφαρμογή iPhone με window.ecoIn({...}) (νέα έκδοση)·
 // (2) ΚΤΕΟ/ασφαλισμένο: επίσημο opencar.data.gov.gr· (3) ό,τι γράφει ο χρήστης (ΕΦΚΑ, ασφάλειες, ΕΝΦΙΑ, τέλη).
 S.eco=S.eco||{};
-(function(){const e=S.eco;e.debts=e.debts||[];e.fees=e.fees||[];e.man=e.man||[];e.pl=e.pl||[];e.vi=e.vi||{};e.ins=e.ins||{}})();
+(function(){const e=S.eco;e.debts=e.debts||[];e.efka=e.efka||[];e.fees=e.fees||[];e.man=e.man||[];e.pl=e.pl||[];e.vi=e.vi||{};e.ins=e.ins||{}})();
 const ecoEur=v=>(v==null||isNaN(v))?"—":(+v).toLocaleString("el-GR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
 const ECO_MN=["Ιανουάριος","Φεβρουάριος","Μάρτιος","Απρίλιος","Μάιος","Ιούνιος","Ιούλιος","Αύγουστος","Σεπτέμβριος","Οκτώβριος","Νοέμβριος","Δεκέμβριος"];
 function ecoYm(off){const t=new Date();const d=new Date(t.getFullYear(),t.getMonth()+off,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
@@ -333,7 +333,10 @@ function ecoItems(ym){
   const e=S.eco,out=[];
   for(const x of e.debts)if(x.d&&x.d.slice(0,7)===ym)out.push({l:x.l,a:x.a,d:x.d,t:x.r===false?"e":"r"});
   for(const x of e.fees)if(x.d&&x.d.slice(0,7)===ym&&e.pl.some(p=>p.p===x.p&&p.on!==false))out.push({l:"Τέλη "+x.p+" ("+x.y+")",a:x.a,d:x.d,t:"r"});
+  const ef=e.efka.filter(x=>x.d&&x.d.slice(0,7)===ym);
+  for(const x of ef)out.push({l:x.l||"ΕΦΚΑ",a:x.a,d:x.d,t:"f"});
   for(const x of e.man){
+    if(ef.length&&/εφκα|efka/i.test(x.l||""))continue;
     const mo=+ym.slice(5,7);if(x.m&&+x.m!==mo)continue;
     const dd=String(Math.min(+x.d||28,28)).padStart(2,"0");
     out.push({l:x.l,a:+x.a,d:ym+"-"+dd,t:"h"});
@@ -341,10 +344,10 @@ function ecoItems(ym){
   return out.sort((a,b)=>a.d<b.d?-1:1);
 }
 function ecoRow(x){
-  const tg=x.t==="r"?'<span style="font-size:10px;background:#dcfce7;color:#166534;border-radius:6px;padding:2px 6px;margin-left:6px;white-space:nowrap">✓ ΑΑΔΕ</span>':x.t==="e"?'<span style="font-size:10px;background:#fef3c7;color:#92400e;border-radius:6px;padding:2px 6px;margin-left:6px;white-space:nowrap">εκτίμηση</span>':'<span style="font-size:10px;background:#e5e7eb;color:#374151;border-radius:6px;padding:2px 6px;margin-left:6px;white-space:nowrap">χειροκίνητο</span>';
+  const tg=x.t==="f"?'<span style="font-size:10px;background:#dcfce7;color:#166534;border-radius:6px;padding:2px 6px;margin-left:6px;white-space:nowrap">✓ ΕΦΚΑ</span>':x.t==="r"?'<span style="font-size:10px;background:#dcfce7;color:#166534;border-radius:6px;padding:2px 6px;margin-left:6px;white-space:nowrap">✓ ΑΑΔΕ</span>':x.t==="e"?'<span style="font-size:10px;background:#fef3c7;color:#92400e;border-radius:6px;padding:2px 6px;margin-left:6px;white-space:nowrap">εκτίμηση</span>':'<span style="font-size:10px;background:#e5e7eb;color:#374151;border-radius:6px;padding:2px 6px;margin-left:6px;white-space:nowrap">χειροκίνητο</span>';
   return '<div class="ln"><span>'+esc(x.l)+' · '+ecoDm(x.d)+tg+'</span><b class="amt">'+ecoEur(x.a)+'</b></div>';
 }
-function ecoSum(it){let r=0,e=0;for(const x of it){if(x.t==="r")r+=x.a;else e+=x.a}return{r,e,all:r+e}}
+function ecoSum(it){let r=0,e=0;for(const x of it){if(x.t==="r"||x.t==="f")r+=x.a;else e+=x.a}return{r,e,all:r+e}}
 async function ecoVeh(p){
   const e=S.eco,v=e.vi[p];if(v&&v.mk!==undefined&&Date.now()-v.t<20*3600000)return;
   try{
@@ -360,6 +363,7 @@ function ecoRem(){
     const mh=window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.eco;if(!mh)return;
     const e=S.eco,it=[],t0=today();
     for(const x of e.debts)if(x.d&&x.d>=t0)it.push({k:"d"+x.d+x.l.slice(0,3),t:x.l+" · δόση "+ecoEur(x.a),d:x.d});
+    for(const x of e.efka)if(x.d&&x.d>=t0)it.push({k:"e"+x.d,t:"ΕΦΚΑ · εισφορά "+ecoEur(x.a),d:x.d});
     for(const x of e.fees)if(x.d&&x.d>=t0&&x.a>0)it.push({k:"f"+x.p+x.y,t:"Τέλη κυκλοφορίας "+x.p+" "+ecoEur(x.a),d:x.d});
     for(const p of e.pl){if(p.on===false)continue;const v=e.vi[p.p]||{},i=e.ins[p.p]||{};
       const kt=i.k||v.kteo;if(kt&&kt>=t0)it.push({k:"k"+p.p,t:"ΚΤΕΟ "+p.p,d:kt});
@@ -368,6 +372,7 @@ function ecoRem(){
     mh.postMessage({a:"rem",items:it});
   }catch(x){}
 }
+function ecoEfkaRun(){try{const mh=window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.eco;if(mh)mh.postMessage({a:"efka"})}catch(x){}}
 function ecoInsRun(p){try{const mh=window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.eco;if(mh)mh.postMessage({a:"ins",p:p||""})}catch(x){}}
 // Πινακίδες: ελληνικά γράμματα που μοιάζουν με λατινικά → λατινικά, και ένωση διπλών (π.χ. «ΙΑΒ2469» και «IAB2469»)
 const ECO_LAT={"Α":"A","Β":"B","Ε":"E","Ζ":"Z","Η":"H","Ι":"I","Κ":"K","Μ":"M","Ν":"N","Ο":"O","Ρ":"P","Τ":"T","Υ":"Y","Χ":"X"};
@@ -390,6 +395,8 @@ window.ecoIn=function(j){
     if(Array.isArray(j.fees))e.fees=j.fees;
     e.pl=e.pl.filter(x=>/^[A-Za-zΑ-Ωα-ω]{1,3}-?[0-9]{3,5}$/.test(x.p));ecoFixPl();if(Array.isArray(j.plates))j.plates=j.plates.map(ecoLat);if(Array.isArray(j.plates))for(const p of j.plates.filter(q=>/^[A-Za-zΑ-Ωα-ω]{1,3}-?[0-9]{3,5}$/.test(q)))if(!e.pl.some(x=>x.p===p))e.pl.push({p,on:true});
     if(Array.isArray(j.caps))e.caps=j.caps;
+    if(Array.isArray(j.efka))e.efka=j.efka.filter(x=>x&&x.d&&x.a>0);
+    if(j.efkaT!==undefined)e.efkaT=j.efkaT;if(j.efkaDiag!==undefined)e.efkaDiag=j.efkaDiag;if(j.efkaConn!==undefined)e.efkaConn=j.efkaConn;
     if(j.ins&&typeof j.ins==="object"){for(const q in e.ins)if(e.ins[q]&&e.ins[q].api)delete e.ins[q]}
     if(j.ins&&typeof j.ins==="object")for(const p in j.ins){const x=j.ins[p];if(x&&x.v==="1"&&(x.e||x.k))e.ins[p]={exp:x.e||"",st:x.s||"",co:x.c||"",k:x.k||"",api:1}}
     if(j.insT!==undefined)e.insT=j.insT;if(j.insDiag!==undefined)e.insDiag=j.insDiag;
@@ -435,6 +442,12 @@ function renderO(){
   });
   if((e.caps||[]).includes("ins2"))h+='<button onclick="ecoInsRun()" style="margin-top:10px">Ανανέωση όλων των οχημάτων (Taxisnet + SMS)</button><div class="mut" style="font-size:12px;margin-top:4px">Θα ζητήσει ένα SMS για κάθε όχημα. Μην πατάς τίποτα στη σελίδα σύνδεσης.</div><div class="mut" style="font-size:12px;margin-top:4px">'+(e.insT?'Τελευταία φορά: '+new Date(e.insT).toLocaleString("el-GR")+'. ':'')+esc(e.insDiag||"")+'</div>';
   h+='<div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px"><input id="eo_p" placeholder="Πινακίδα π.χ. ΙΑΒ2469" style="font-size:15px;padding:6px;min-width:0"><button onclick="ecoAddPl()" style="width:auto;padding:6px 16px">＋</button></div></div>';
+  // ΕΦΚΑ (αυτόματα, μόνο σε νέα έκδοση iPhone)
+  if((e.caps||[]).includes("efka")){
+    h+='<div class="card"><b>ΕΦΚΑ</b><div class="mut" style="margin:4px 0">'+(e.efka.length?e.efka.map(x=>'Εισφορά '+ecoEur(x.a)+' · λήξη '+ecoDmy(x.d)).join('<br>'):'Δεν υπάρχει εισφορά προς πληρωμή.')+'</div>'
+     +'<button onclick="ecoEfkaRun()" style="margin-top:6px;width:100%">'+(e.efkaConn?'Ανανέωση ΕΦΚΑ':'Σύνδεση ΕΦΚΑ (Taxisnet + SMS)')+'</button>'
+     +'<div class="mut" style="font-size:12px;margin-top:4px">'+(e.efkaConn?'Συνδεδεμένο. Ανανεώνεται μόνο του για περίπου 2 μήνες χωρίς SMS. ':'Θα ζητήσει SMS και το ΑΜΚΑ σου, μία φορά. Μην πατάς τίποτα άλλο στη σελίδα σύνδεσης. ')+(e.efkaT?'Τελευταία φορά: '+new Date(e.efkaT).toLocaleString("el-GR")+'. ':'')+esc(e.efkaDiag||"")+'</div></div>';
+  }
   // Χειροκίνητα
   h+='<div class="card"><b>Δικά σου έξοδα</b><div class="mut" style="margin:4px 0">ΕΦΚΑ, ασφάλειες, ΕΝΦΙΑ κλπ. Άφησε τον μήνα κενό αν είναι κάθε μήνα.</div>';
   e.man.forEach((x,i)=>{h+='<div class="ln"><span>'+esc(x.l)+' · '+(x.m?ECO_MN[x.m-1]+' ':'κάθε μήνα ')+'στις '+x.d+'</span><span><b>'+ecoEur(x.a)+'</b> <span onclick="ecoDelMan('+i+')" style="cursor:pointer;margin-left:6px">🗑</span></span></div>'});
