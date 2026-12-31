@@ -390,6 +390,7 @@ window.ecoIn=function(j){
     if(Array.isArray(j.fees))e.fees=j.fees;
     e.pl=e.pl.filter(x=>/^[A-Za-zΑ-Ωα-ω]{1,3}-?[0-9]{3,5}$/.test(x.p));ecoFixPl();if(Array.isArray(j.plates))j.plates=j.plates.map(ecoLat);if(Array.isArray(j.plates))for(const p of j.plates.filter(q=>/^[A-Za-zΑ-Ωα-ω]{1,3}-?[0-9]{3,5}$/.test(q)))if(!e.pl.some(x=>x.p===p))e.pl.push({p,on:true});
     if(Array.isArray(j.caps))e.caps=j.caps;
+    if(j.ins&&typeof j.ins==="object"){for(const q in e.ins)if(e.ins[q]&&e.ins[q].api)delete e.ins[q]}
     if(j.ins&&typeof j.ins==="object")for(const p in j.ins){const x=j.ins[p];if(x&&(x.e||x.k))e.ins[p]={exp:x.e||"",st:x.s||"",co:x.c||"",k:x.k||"",api:1}}
     if(j.insT!==undefined)e.insT=j.insT;if(j.insDiag!==undefined)e.insDiag=j.insDiag;
     if(!Array.isArray(j.debts)&&!Array.isArray(j.fees)&&!j.t){save();if(tab==="O")renderO();ecoRem();return}
