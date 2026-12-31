@@ -438,13 +438,9 @@ function renderO(){
   if((e.caps||[]).includes("ins2"))h+='<div class="mut" style="font-size:12px;margin-top:8px">'+(e.insT?'Ασφάλειες και ΚΤΕΟ: διαβάστηκαν '+new Date(e.insT).toLocaleString("el-GR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):'Ασφάλειες και ΚΤΕΟ: δεν έχουν διαβαστεί ακόμα (Ρυθμίσεις → Taxisnet).')+'</div><details class="mut" style="font-size:11px;margin-top:4px"><summary>Τεχνικά</summary>'+esc(e.insDiag||"")+'</details>';
   if(!(e.caps||[]).includes("ins2"))h+='<div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px"><input id="eo_p" placeholder="Πινακίδα π.χ. ΙΑΒ2469" style="font-size:15px;padding:6px;min-width:0"><button onclick="ecoAddPl()" style="width:auto;padding:6px 16px">＋</button></div>';
   h+='</div>';
-  // ΕΦΚΑ (αυτόματα, μόνο σε νέα έκδοση iPhone)
-  if((e.caps||[]).includes("efka")){
-    h+='<div class="card"><b>ΕΦΚΑ</b><div class="mut" style="margin:4px 0">'+(e.efka.length?e.efka.map(x=>'Εισφορά '+ecoEur(x.a)+' · λήξη '+ecoDmy(x.d)).join('<br>'):'Δεν υπάρχει εισφορά προς πληρωμή.')+'</div>'
-     +'<div class="mut" style="font-size:12px;margin-top:4px">'+(e.efkaConn?(e.efkaT?'Ενημερώθηκε '+new Date(e.efkaT).toLocaleString("el-GR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):'Συνδεδεμένο'):'Δεν έχει γίνει σύνδεση (Ρυθμίσεις → Taxisnet).')+'</div><details class="mut" style="font-size:11px;margin-top:4px"><summary>Τεχνικά</summary>'+esc(e.efkaDiag||"")+'</details></div>';
-  }
   h+='<div class="mut" style="text-align:center;font-size:12px">'+(e.upd?'Οφειλές ΑΑΔΕ: ενημερώθηκε '+new Date(e.upd).toLocaleString("el-GR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):'Οφειλές ΑΑΔΕ: δεν έχουν διαβαστεί')+'</div>';
-  if(e.diag)h+='<details class="mut" style="text-align:center;font-size:11px;margin-top:6px"><summary>Τεχνικά</summary>'+esc(e.diag)+'</details>';
+  if(e.diag||e.efkaDiag)h+='<details class="mut" style="text-align:center;font-size:11px;margin-top:6px"><summary>Τεχνικά</summary>'+esc(e.diag||"")+(e.efkaDiag?'<br>ΕΦΚΑ: '+esc(e.efkaDiag):'')+'</details>';
+  if((e.caps||[]).includes("efka")&&e.efkaConn===false)h+='<div class="mut" style="text-align:center;font-size:12px;margin-top:6px">Το ΕΦΚΑ δεν είναι συνδεδεμένο: Ρυθμίσεις → Taxisnet.</div>';
   $("main").innerHTML=h;
 }
 function renderE(){
