@@ -368,7 +368,7 @@ function ecoRem(){
     mh.postMessage({a:"rem",items:it});
   }catch(x){}
 }
-function ecoInsRun(){try{const mh=window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.eco;if(mh)mh.postMessage({a:"ins"})}catch(x){}}
+function ecoInsRun(p){try{const mh=window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.eco;if(mh)mh.postMessage({a:"ins",p:p||""})}catch(x){}}
 // Πινακίδες: ελληνικά γράμματα που μοιάζουν με λατινικά → λατινικά, και ένωση διπλών (π.χ. «ΙΑΒ2469» και «IAB2469»)
 const ECO_LAT={"Α":"A","Β":"B","Ε":"E","Ζ":"Z","Η":"H","Ι":"I","Κ":"K","Μ":"M","Ν":"N","Ο":"O","Ρ":"P","Τ":"T","Υ":"Y","Χ":"X"};
 const ecoLat=p=>String(p||"").toUpperCase().replace(/[Α-Ω]/g,c=>ECO_LAT[c]||c).replace(/\s/g,"");
@@ -431,9 +431,9 @@ function renderO(){
      +'<div class="ln"><span class="mut">Επόμενο ΚΤΕΟ</span><span>'+((ins.k||v.kteo)?ecoDmy(ins.k||v.kteo):"—")+'</span></div>'
      +'<div class="ln"><span class="mut">Ασφαλισμένο (gov.gr)</span><span>'+(v.ins||"—")+'</span></div>'
      +(ins.co||ins.st?'<div class="ln"><span class="mut">Ασφαλιστική</span><span style="text-align:right;font-size:13px">'+esc(ins.co||"")+(ins.st?' · από '+ecoDmy(ins.st):'')+'</span></div>':'')
-     +'<div class="ln"><span class="mut">Λήξη ασφάλειας</span>'+((e.caps||[]).includes("ins")?'<span>'+(ins.exp?ecoDmy(ins.exp):"—")+'</span>':'<span><input type="date" id="eo_i_'+esc(p.p)+'" value="'+(ins.exp||"")+'" onchange="ecoSetIns(\''+esc(p.p)+'\')" style="font-size:14px;-webkit-appearance:auto;appearance:auto;display:inline-block;width:150px;height:38px;margin:0;min-width:150px;color:inherit"></span>')+'</div></div>';
+     +'<div class="ln"><span class="mut">Λήξη ασφάλειας</span>'+((e.caps||[]).includes("ins2")?'<span>'+(ins.exp?ecoDmy(ins.exp):"—")+'</span>':'<span><input type="date" id="eo_i_'+esc(p.p)+'" value="'+(ins.exp||"")+'" onchange="ecoSetIns(\''+esc(p.p)+'\')" style="font-size:14px;-webkit-appearance:auto;appearance:auto;display:inline-block;width:150px;height:38px;margin:0;min-width:150px;color:inherit"></span>')+((e.caps||[]).includes("ins2")?'<div class="ln"><span class="mut">Στοιχεία MyAuto</span><button onclick="ecoInsRun(\''+esc(p.p)+'\')" style="width:auto;padding:4px 14px;font-size:13px">Ανανέωση (SMS)</button></div>':'')+'</div></div>';
   });
-  if((e.caps||[]).includes("ins"))h+='<button onclick="ecoInsRun()" style="margin-top:10px">Ανανέωση ασφαλειών (Taxisnet + SMS)</button><div class="mut" style="font-size:12px;margin-top:4px">'+(e.insT?'Τελευταία φορά: '+new Date(e.insT).toLocaleString("el-GR")+'. ':'')+esc(e.insDiag||"")+'</div>';
+  if((e.caps||[]).includes("ins2"))h+='<div class="mut" style="font-size:12px;margin-top:10px">Το κουμπί «Ανανέωση» κάθε οχήματος ζητά ένα SMS από το gov.gr. Χρειάζεται μόνο όταν λήγει η ασφάλεια.</div><div class="mut" style="font-size:12px;margin-top:4px">'+(e.insT?'Τελευταία φορά: '+new Date(e.insT).toLocaleString("el-GR")+'. ':'')+esc(e.insDiag||"")+'</div>';
   h+='<div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px"><input id="eo_p" placeholder="Πινακίδα π.χ. ΙΑΒ2469" style="font-size:15px;padding:6px;min-width:0"><button onclick="ecoAddPl()" style="width:auto;padding:6px 16px">＋</button></div></div>';
   // Χειροκίνητα
   h+='<div class="card"><b>Δικά σου έξοδα</b><div class="mut" style="margin:4px 0">ΕΦΚΑ, ασφάλειες, ΕΝΦΙΑ κλπ. Άφησε τον μήνα κενό αν είναι κάθε μήνα.</div>';
